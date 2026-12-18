@@ -91,6 +91,16 @@ async function api(action: string, args: Record<string, unknown>) {
   return json ? json.data : null;
 }
 
+const TURNSTILE_SITE_KEY = "0x4AAAAAAG2MZ2lo10nKXmnQ";
+type TurnstileApi = {
+  render: (container: HTMLElement, options: {
+    sitekey: string; action: string; callback: (token: string) => void;
+    "expired-callback": () => void; "error-callback": () => void;
+  }) => string;
+  reset: (widgetId?: string) => void;
+  remove: (widgetId: string) => void;
+};
+
 const DEFAULT_PREFS: Prefs = { platformsOff: [], bellIds: [], readIds: [], appliedIds: [], push: true, digest: true, minMatch: 85, aboveOnly: false };
 
 export default function App() {
@@ -120,6 +130,10 @@ export default function App() {
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileStatus, setTurnstileStatus] = useState<"loading" | "ready" | "error">("loading");
+  const turnstileContainer = useRef<HTMLDivElement | null>(null);
+  const turnstileWidgetId = useRef<string | null>(null);
   const [fetchLog, setFetchLog] = useState<string[]>([`Synced 8 platforms at ${nowTime()}`, "LinkedIn returned 24 new marketing roles", "Remote OK returned 9 new remote roles"]);
   const [form, setForm] = useState({ keyword: "", category: "Email Marketing", platform: "All Platforms", frequency: "Instant" });
   const simIndex = useRef(0);
@@ -148,9 +162,54 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (authStatus !== "signed-out") return;
+    let cancelled = false;
+    const renderWidget = () => {
+      if (cancelled || !turnstileContainer.current) return;
+      const api = (window as Window & { turnstile?: TurnstileApi }).turnstile;
+      if (!api) { setTurnstileStatus("error"); setLoginError("Security verification could not load. Refresh and try again."); return; }
+      if (turnstileWidgetId.current) api.remove(turnstileWidgetId.current);
+      turnstileWidgetId.current = api.render(turnstileContainer.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: "login",
+        callback: (token) => { setTurnstileToken(token); setTurnstileStatus("ready"); },
+        "expired-callback": () => setTurnstileToken(""),
+        "error-callback": () => { setTurnstileToken(""); setTurnstileStatus("error"); setLoginError("Security verification failed. Please try again."); },
+      });
+      setTurnstileStatus("ready");
+    };
+    const existing = document.querySelector<HTMLScriptElement>('script[data-jobpulse-turnstile="true"]');
+    const script = existing ?? document.createElement("script");
+    const onLoad = () => renderWidget();
+    const onError = () => { if (!cancelled) { setTurnstileStatus("error"); setLoginError("Security verification could not load. Check your connection and retry."); } };
+    if ((window as Window & { turnstile?: TurnstileApi }).turnstile) renderWidget();
+    else {
+      script.addEventListener("load", onLoad);
+      script.addEventListener("error", onError);
+      if (!existing) {
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.dataset.jobpulseTurnstile = "true";
+        document.head.appendChild(script);
+      }
+    }
+    return () => {
+      cancelled = true;
+      script.removeEventListener("load", onLoad);
+      script.removeEventListener("error", onError);
+      const api = (window as Window & { turnstile?: TurnstileApi }).turnstile;
+      if (turnstileWidgetId.current && api) api.remove(turnstileWidgetId.current);
+      turnstileWidgetId.current = null;
+      setTurnstileToken("");
+    };
+  }, [authStatus]);
+
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loginBusy) return;
+    if (!turnstileToken) { setLoginError("Complete the security verification before signing in."); return; }
     setLoginBusy(true);
     setLoginError("");
     try {
@@ -158,7 +217,7 @@ export default function App() {
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+        body: JSON.stringify({ email: loginEmail, password: loginPassword, turnstileToken }),
       });
       const result = await response.json() as { error?: string; authenticated?: boolean };
       if (!response.ok || !result.authenticated) throw new Error(result.error ?? "Login failed");
@@ -166,6 +225,9 @@ export default function App() {
       setAuthStatus("signed-in");
     } catch (error) {
       setLoginError(error instanceof Error ? error.message : "Login failed");
+      setTurnstileToken("");
+      const api = (window as Window & { turnstile?: TurnstileApi }).turnstile;
+      if (turnstileWidgetId.current && api) api.reset(turnstileWidgetId.current);
     } finally {
       setLoginBusy(false);
     }
@@ -518,8 +580,12 @@ export default function App() {
               <label className="block text-sm font-medium" htmlFor="admin-password">Password
                 <input id="admin-password" type="password" autoComplete="current-password" required maxLength={1024} value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} className="mt-1.5 w-full rounded-2xl bg-[var(--bg)] px-4 py-3 text-base ring-1 ring-[var(--line)] outline-none focus:ring-2 focus:ring-[var(--accent)]" />
               </label>
+              <div className="flex justify-center py-1" aria-label="Security verification">
+                <div ref={turnstileContainer} />
+              </div>
+              {turnstileStatus === "loading" && <p className="text-center text-xs text-[var(--muted)]" role="status">Loading security verification...</p>}
               {loginError && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{loginError}</p>}
-              <button type="submit" disabled={loginBusy} className="w-full rounded-full bg-[var(--accent)] px-5 py-3 text-[15px] font-semibold text-white transition hover:opacity-90 disabled:cursor-wait disabled:opacity-60">
+              <button type="submit" disabled={loginBusy || !turnstileToken} className="w-full rounded-full bg-[var(--accent)] px-5 py-3 text-[15px] font-semibold text-white transition hover:opacity-90 disabled:cursor-wait disabled:opacity-60">
                 {loginBusy ? "Signing in..." : "Sign in"}
               </button>
             </form>
