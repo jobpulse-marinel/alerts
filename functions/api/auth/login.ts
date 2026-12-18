@@ -52,9 +52,35 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   }
 
   if (!body || typeof body !== "object") return jsonResponse({ error: "Invalid request" }, 400);
-  const { email, password } = body as { email?: unknown; password?: unknown };
+  const { email, password, turnstileToken } = body as { email?: unknown; password?: unknown; turnstileToken?: unknown };
   if (typeof email !== "string" || typeof password !== "string" || email.length > 320 || password.length > 1024) {
     return jsonResponse({ error: "Invalid email or password" }, 400);
+  }
+
+  if (typeof turnstileToken !== "string" || !turnstileToken || turnstileToken.length > 2048) {
+    return jsonResponse({ error: "Complete the security verification and try again" }, 400);
+  }
+  if (!env.TURNSTILE_SECRET_KEY) return jsonResponse({ error: "Security verification is not configured" }, 503);
+
+  let verification: { success?: boolean; hostname?: string; action?: string };
+  try {
+    const verifyResponse = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        secret: env.TURNSTILE_SECRET_KEY,
+        response: turnstileToken,
+        remoteip: request.headers.get("CF-Connecting-IP") ?? undefined,
+      }),
+    });
+    if (!verifyResponse.ok) return jsonResponse({ error: "Security verification is temporarily unavailable" }, 503);
+    verification = await verifyResponse.json() as { success?: boolean; hostname?: string; action?: string };
+  } catch {
+    return jsonResponse({ error: "Security verification is temporarily unavailable" }, 503);
+  }
+  const requestHostname = new URL(request.url).hostname;
+  if (!verification.success || verification.hostname !== requestHostname || verification.action !== "login") {
+    return jsonResponse({ error: "Security verification failed. Please try again." }, 403);
   }
 
   const emailMatches = constantTimeEqual(email.trim().toLowerCase(), env.ADMIN_EMAIL.trim().toLowerCase());
