@@ -1,0 +1,3 @@
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=replace-with-a-long-random-password
+SESSION_SECRET=replace-with-output-from-openssl-rand-base64-32

@@ -1,15 +1,16 @@
 # Deploy JobPulse to Cloudflare Pages
 
-This guide deploys the current repository as a static frontend to Cloudflare Pages using GitHub integration. It does not deploy a backend.
+This guide deploys the dashboard and its Cloudflare Pages Functions to Cloudflare Pages using GitHub integration.
 
 ## What this deployment includes
 
 - The React/Vite dashboard, built into `dist/`
+- Same-origin login, session-check, and logout endpoints in `functions/api/auth/`
 - Automatic production deployments from the `main` branch
 - Preview deployments for pull requests
 - An optional connection to a separately deployed API
 
-This repository does not currently contain a Cloudflare Worker, D1 schema, authentication service, or real job-source integrations. Without an API, the dashboard displays sample jobs, and save/alert/preferences changes are only available in the current browser session. The “Simulate Live API Fetch” control adds sample data; it does not fetch jobs from job boards.
+This repository does not contain a D1 schema or real job-source integrations. Without a separate records API, save/alert/preferences changes are not persisted across browser sessions. The “Simulate Live API Fetch” control adds sample data; it does not fetch jobs from job boards.
 
 ## Prerequisites
 
@@ -51,11 +52,50 @@ Confirm that the build completes and creates the `dist/` directory. Do not commi
 8. Leave the build watch paths at their defaults.
 9. Select **Save and Deploy**.
 10. Wait for the first deployment to finish. Cloudflare shows a `https://jobpulse-alerts.pages.dev` address (the exact hostname can differ if that project name is unavailable).
-11. Open the deployment URL and confirm that the JobPulse dashboard loads.
+11. Open the deployment URL. The login form will appear after you configure the runtime secrets in the next section.
 
 Cloudflare builds the project when commits reach `main`. Pull requests receive preview deployments when enabled for the Pages project.
 
-## 3. Configure the optional API URL
+## 3. Configure the login secrets
+
+The login is implemented by same-origin Cloudflare Pages Functions. `ADMIN_EMAIL` and `ADMIN_PASSWORD` stored in GitHub Actions are **not** automatically available to a deployed Pages Function. Add them as runtime secrets in Cloudflare:
+
+1. In Cloudflare, open **Workers & Pages** → **jobpulse-alerts** → **Settings** → **Variables and Secrets**.
+2. Under **Production**, select **Add** and create these three entries. Choose **Secret** for each value:
+
+   | Name | Value |
+   | --- | --- |
+   | `ADMIN_EMAIL` | The admin email address |
+   | `ADMIN_PASSWORD` | The admin password |
+   | `SESSION_SECRET` | A new random signing secret; generate one with `openssl rand -base64 32` |
+
+3. Do not paste these values into `VITE_*` variables, source files, or committed `.env` files. Use strong, unique values; `SESSION_SECRET` must be a separate random secret and must not be the admin password.
+4. Save the settings and trigger a new production deployment so the Pages Functions receive the secrets.
+5. Visit the Pages URL, sign in with the configured admin email and password, and confirm the dashboard opens. Use **Settings** → **Sign out** to verify logout.
+
+The app uses an `HttpOnly`, `Secure`, `SameSite=Strict` session cookie signed by `SESSION_SECRET`; the cookie expires after eight hours. Passwords are checked in the Pages Function and the stored password is never embedded in or returned to client-side code.
+
+For pull-request previews, either leave authentication secrets unset (the preview login remains unavailable) or create a separate set of non-production credentials and a separate `SESSION_SECRET` under **Preview**. Do not reuse the production password in preview environments.
+
+**Brute-force protection:** Configure a Cloudflare rate-limiting rule for `POST /api/auth/login` in the zone's **Security** → **WAF** → **Rate limiting rules**. A suitable starting threshold is 5 requests per IP per 60 seconds with a 10-minute block. Adjust this to match the available options in your Cloudflare plan.
+
+**Access limitation:** This login gates the dashboard UI. Pages still serves its static HTML, JavaScript, and CSS publicly, and a separate records API is not protected by this login. Do not embed private data in frontend code. If all site assets must be private, put the site behind Cloudflare Access; independently require authentication on any API that stores or returns private data.
+
+### Local Pages Functions development
+
+Cloudflare Pages Functions are not run by `npm run dev`. To test the actual login functions locally:
+
+```bash
+cp .dev.vars.example .dev.vars
+# Edit .dev.vars and replace all three example values with local-only secrets.
+npm ci
+npm run build
+npx wrangler pages dev dist
+```
+
+Open the local URL printed by Wrangler and use the local email/password from `.dev.vars`. `.dev.vars` is gitignored; do not commit it. The Vite dev server alone does not provide the authentication endpoints.
+
+## 4. Configure the optional API URL
 
 The frontend sends persistence requests to `POST <API base URL>/actions`. The value must be the API origin/base URL only; do not add `/actions` to the value.
 
@@ -77,7 +117,7 @@ If you have deployed a compatible API:
 
 If no compatible API exists yet, leave `VITE_API_BASE_URL` unset or empty. The UI will continue to show sample content; persistent records will not be available.
 
-## 4. Add a custom domain (optional)
+## 5. Add a custom domain (optional)
 
 For a domain already active in the same Cloudflare account:
 
@@ -90,7 +130,7 @@ For a domain already active in the same Cloudflare account:
 
 If the domain is not managed by this Cloudflare account, first add the domain to Cloudflare and complete its nameserver/DNS setup, or follow the dashboard's instructions for the domain's current DNS provider.
 
-## 5. Confirm deployment and subsequent updates
+## 6. Confirm deployment and subsequent updates
 
 1. In the Pages project, open **Deployments** and confirm the latest production deployment is marked **Success**.
 2. Visit the `pages.dev` address or custom domain and check that the dashboard renders.
@@ -103,7 +143,9 @@ To roll back, open **Deployments**, find a previously successful production depl
 
 - **Build fails:** Open the failed deployment's build log. Confirm the repository root contains `package.json` and `package-lock.json`; set the build command to `npm run build` and output directory to `dist`.
 - **Blank page or missing assets:** Confirm the output directory is exactly `dist` and the deploy used the repository root.
-- **Dashboard loads but data changes do not persist:** Check that `VITE_API_BASE_URL` is set to the API base URL, that the API implements `POST /actions`, and that its CORS policy allows the exact Pages/custom domain origin. Redeploy after changing the variable because it is read at build time.
+- **Login says it is not configured:** Confirm `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `SESSION_SECRET` are set as **Production secrets** in Pages, then trigger a new deployment.
+- **Login form cannot reach the service:** Confirm the deployment includes the `functions/api/auth/` files and is running on Cloudflare Pages (not a static-only host or Vite dev server).
+- **Data changes do not persist:** Check that `VITE_API_BASE_URL` is set to the API base URL, that the API implements `POST /actions`, and that its CORS policy allows the exact Pages/custom domain origin. Redeploy after changing the variable because it is read at build time.
 - **Custom domain is pending:** Confirm the domain is active in Cloudflare, the DNS record is correct, and the certificate has finished provisioning.
 - **Need to undo a deployment:** Roll back to a prior successful deployment from the Pages **Deployments** screen.
 

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Activity, Bell, Bookmark, Briefcase, Check, Clock, Globe, LayoutDashboard,
-  MapPin, Pause, Play, Plus, Radio, RefreshCw, Search, Settings, Sparkles,
+  LogOut, MapPin, Pause, Play, Plus, Radio, RefreshCw, Search, Settings, Sparkles,
   Trash2, X, Zap,
 } from "lucide-react";
 
@@ -115,6 +115,11 @@ export default function App() {
   const [syncing, setSyncing] = useState(false);
   const [lastSync, setLastSync] = useState(nowTime());
   const [toast, setToast] = useState<string | null>(null);
+  const [authStatus, setAuthStatus] = useState<"checking" | "signed-out" | "signed-in" | "error">("checking");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
   const [fetchLog, setFetchLog] = useState<string[]>([`Synced 8 platforms at ${nowTime()}`, "LinkedIn returned 24 new marketing roles", "Remote OK returned 9 new remote roles"]);
   const [form, setForm] = useState({ keyword: "", category: "Email Marketing", platform: "All Platforms", frequency: "Instant" });
   const simIndex = useRef(0);
@@ -126,8 +131,62 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), 4200);
   }
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Login service is unavailable. Check the Cloudflare Pages secrets.");
+        const result = await response.json() as { authenticated?: boolean };
+        if (active) setAuthStatus(result.authenticated ? "signed-in" : "signed-out");
+      })
+      .catch(() => {
+        if (active) {
+          setAuthStatus("error");
+          setLoginError("Could not reach the login service. Deploy the Pages Functions and configure the required secrets.");
+        }
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function submitLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loginBusy) return;
+    setLoginBusy(true);
+    setLoginError("");
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+      });
+      const result = await response.json() as { error?: string; authenticated?: boolean };
+      if (!response.ok || !result.authenticated) throw new Error(result.error ?? "Login failed");
+      setLoginPassword("");
+      setAuthStatus("signed-in");
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : "Login failed");
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+
+  async function signOut() {
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      if (!response.ok) throw new Error("Could not sign out. Please try again.");
+      setAuthStatus("signed-out");
+      setView("dashboard");
+      setLoginPassword("");
+      setLoginError("");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Could not sign out");
+    }
+  }
+
   /* load saved records */
   useEffect(() => {
+    if (authStatus !== "signed-in") return;
     (async () => {
       try {
         const savedRes = await api("records.list", { collection: "saved_jobs" });
@@ -157,7 +216,7 @@ export default function App() {
         ]);
       }
     })();
-  }, []);
+  }, [authStatus]);
 
   async function persistPrefs(next: Prefs) {
     setPrefs(next);
@@ -217,10 +276,10 @@ export default function App() {
   simulateRef.current = simulate;
 
   useEffect(() => {
-    if (!liveOn) return;
+    if (authStatus !== "signed-in" || !liveOn) return;
     const t = window.setInterval(() => simulateRef.current(), 12000);
     return () => window.clearInterval(t);
-  }, [liveOn]);
+  }, [authStatus, liveOn]);
 
   function refresh() {
     if (syncing) return;
@@ -427,6 +486,48 @@ export default function App() {
 
   const savedList = visibleJobs.filter((j) => saved[j.id]);
   const allSavedList = jobs.filter((j) => saved[j.id] && !prefs.platformsOff.includes(j.platform));
+
+  if (authStatus !== "signed-in") {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[var(--bg)] px-4 py-10" style={{ paddingTop: "max(2.5rem, var(--safe-area-inset-top))", paddingBottom: "max(2.5rem, env(safe-area-inset-bottom))" }}>
+        <section className="w-full max-w-md rounded-[28px] bg-[var(--surface)] p-6 shadow-[0_12px_48px_rgba(29,29,31,0.08)] ring-1 ring-[var(--line)] sm:p-8">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent)] text-white"><Zap size={21} fill="currentColor" /></span>
+            <div>
+              <p className="text-xl font-bold tracking-tight">JobPulse</p>
+              <p className="text-sm text-[var(--muted)]">Admin dashboard</p>
+            </div>
+          </div>
+          {authStatus === "checking" ? (
+            <p className="mt-8 text-sm text-[var(--muted)]" role="status">Checking your sign-in...</p>
+          ) : authStatus === "error" ? (
+            <div className="mt-7">
+              <p className="text-lg font-semibold">Sign-in unavailable</p>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{loginError}</p>
+              <button type="button" onClick={() => window.location.reload()} className="mt-5 rounded-full bg-[var(--ink)] px-5 py-2.5 text-sm font-semibold text-white">Retry</button>
+            </div>
+          ) : (
+            <form className="mt-8 space-y-4" onSubmit={submitLogin}>
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
+                <p className="mt-1 text-sm text-[var(--muted)]">Sign in to continue to your dashboard.</p>
+              </div>
+              <label className="block text-sm font-medium" htmlFor="admin-email">Email
+                <input id="admin-email" type="email" autoComplete="username" required maxLength={320} value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} className="mt-1.5 w-full rounded-2xl bg-[var(--bg)] px-4 py-3 text-base ring-1 ring-[var(--line)] outline-none focus:ring-2 focus:ring-[var(--accent)]" />
+              </label>
+              <label className="block text-sm font-medium" htmlFor="admin-password">Password
+                <input id="admin-password" type="password" autoComplete="current-password" required maxLength={1024} value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} className="mt-1.5 w-full rounded-2xl bg-[var(--bg)] px-4 py-3 text-base ring-1 ring-[var(--line)] outline-none focus:ring-2 focus:ring-[var(--accent)]" />
+              </label>
+              {loginError && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{loginError}</p>}
+              <button type="submit" disabled={loginBusy} className="w-full rounded-full bg-[var(--accent)] px-5 py-3 text-[15px] font-semibold text-white transition hover:opacity-90 disabled:cursor-wait disabled:opacity-60">
+                {loginBusy ? "Signing in..." : "Sign in"}
+              </button>
+            </form>
+          )}
+        </section>
+      </main>
+    );
+  }
 
   return (
     <div data-safe-area-inset-root className="min-h-screen overflow-x-clip bg-[var(--bg)] text-[var(--ink)]" style={{ boxSizing: "border-box", paddingTop: "var(--safe-area-inset-top)" }}>
@@ -656,6 +757,15 @@ export default function App() {
                 <p className="font-semibold">Connected platforms</p>
                 <p className="mt-1 text-sm text-[var(--muted)]">{PLATFORMS.length - prefs.platformsOff.length} of {PLATFORMS.length} sources online · Last synced {lastSync}</p>
                 <button type="button" onClick={() => setView("platforms")} className="mt-3 rounded-full bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-white">Manage API sources</button>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)]">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">Admin session</p>
+                  <p className="mt-1 text-sm text-[var(--muted)]">Sign out of this browser session.</p>
+                </div>
+                <button type="button" onClick={signOut} className="inline-flex items-center gap-2 rounded-full bg-[var(--bg)] px-4 py-2.5 text-sm font-semibold ring-1 ring-[var(--line)] transition hover:text-[var(--accent)]">
+                  <LogOut size={16} />Sign out
+                </button>
               </div>
             </section>
           )}

@@ -136,6 +136,7 @@ jobpulse/
   README.md
   .gitignore
   .env.example
+  .dev.vars.example
   package.json
   vite.config.ts
   tsconfig.json
@@ -143,6 +144,14 @@ jobpulse/
   public/
     favicon.svg
     og-image.png
+  functions/
+    _shared/
+      auth.ts
+    api/
+      auth/
+        login.ts
+        logout.ts
+        session.ts
   src/
     main.tsx
     App.tsx
@@ -269,16 +278,16 @@ dist
 
 ## 6. Environment Variables
 
-Never commit real secrets to GitHub.
+Never commit real secrets to GitHub or include them in frontend build variables. The dashboard login is handled by Cloudflare Pages Functions. Add `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a separate random `SESSION_SECRET` as **Production secrets** in the Cloudflare Pages project settings; GitHub Actions secrets are not automatically available at runtime. Follow [CLOUDFLARE_DEPLOYMENT.md](CLOUDFLARE_DEPLOYMENT.md) for exact setup steps.
 
-Create `.env.example` in the root:
+The optional frontend API URL is public build configuration, not a secret:
 
 ```env
 VITE_API_BASE_URL=http://localhost:8787
 VITE_APP_NAME=JobPulse
 ```
 
-Create local `.env` for your machine only:
+Set it in local `.env` or Cloudflare Pages build variables only when a compatible API is deployed:
 
 ```env
 VITE_API_BASE_URL=https://api.yourdomain.com
@@ -302,6 +311,9 @@ Rules:
 
 - `.env` must be in `.gitignore`
 - `.dev.vars` must be in `.gitignore`
+- Pages Function login secrets must be set in Cloudflare Pages runtime settings, not as `VITE_*` build variables
+- Use a unique random `SESSION_SECRET`; never reuse the admin password
+- Use separate credentials for production and preview deployments
 - Rotate any secret immediately if it was shared in chat, screenshot, or public code
 - Use different secrets for development and production
 
@@ -827,7 +839,9 @@ Phase 2 feature. Requires service worker, VAPID keys, and user permission.
 
 ## 14. Security Checklist
 
-- [ ] No secrets in GitHub
+- [ ] No secrets committed to the repository
+- [ ] `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `SESSION_SECRET` set as Cloudflare Pages production secrets
+- [ ] Login endpoint rate limited
 - [ ] `.env` and `.dev.vars` in `.gitignore`
 - [ ] Worker secrets set with Wrangler secret
 - [ ] Cloudflare API token has minimum permissions
