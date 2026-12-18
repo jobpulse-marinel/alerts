@@ -2,6 +2,7 @@ export type AuthEnv = {
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD?: string;
   SESSION_SECRET?: string;
+  TURNSTILE_SECRET_KEY?: string;
 };
 
 export type PagesFunction<Env> = (context: {
