@@ -664,31 +664,7 @@ api.yourdomain.com
 
 ### Step 2 - Deploy Frontend to Cloudflare Pages
 
-Option A - Connect GitHub, recommended:
-
-1. Cloudflare Dashboard
-2. Workers and Pages
-3. Create application
-4. Pages
-5. Connect to Git
-6. Select GitHub account and `jobpulse` repository
-7. Production branch: `main`
-8. Framework preset: Vite
-9. Build command: `npm run build`
-10. Build output directory: `dist`
-11. Root directory: `/`
-12. Add environment variable: `VITE_API_BASE_URL=https://api.yourdomain.com`
-13. Save and Deploy
-
-Every push to `main` will auto deploy production.
-Every Pull Request will get a preview deployment.
-
-Option B - Deploy with Wrangler:
-
-```bash
-npm run build
-npx wrangler pages deploy dist --project-name jobpulse
-```
+Follow [CLOUDFLARE_DEPLOYMENT.md](CLOUDFLARE_DEPLOYMENT.md) for the exact Cloudflare Pages setup, build settings, optional API configuration, custom domain, verification, and Wrangler alternative. The current repository contains the frontend only; it does not include the planned Worker API.
 
 ### Step 3 - Add Custom Domain to Pages
 
@@ -876,11 +852,11 @@ GitHub repo, Settings, Code security, Dependabot alerts and security updates.
 
 ### Before First Deploy
 
-- [ ] README complete
-- [ ] `.env.example` complete
-- [ ] Build passes locally with `npm run build`
-- [ ] No console errors
-- [ ] Mobile layout checked
+- [x] README complete
+- [x] `.env.example` complete
+- [x] Build passes locally with `npm run build`
+- [x] No console errors
+- [x] Mobile layout checked
 - [ ] D1 database created
 - [ ] Schema applied
 - [ ] KV namespace created

@@ -78,7 +78,9 @@ function nowTime() {
 
 /* ---------- records API ---------- */
 async function api(action: string, args: Record<string, unknown>) {
-  const res = await fetch("actions", {
+  const endpoint = import.meta.env.VITE_API_BASE_URL;
+  if (!endpoint) throw new Error("API endpoint is not configured");
+  const res = await fetch(`${endpoint.replace(/\/$/, "")}/actions`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ action, args }),
@@ -428,9 +430,9 @@ export default function App() {
 
   return (
     <div data-safe-area-inset-root className="min-h-screen overflow-x-clip bg-[var(--bg)] text-[var(--ink)]" style={{ boxSizing: "border-box", paddingTop: "var(--safe-area-inset-top)" }}>
-      <div className="mx-auto flex w-full max-w-[1280px]">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1440px]">
         {/* Sidebar */}
-        <aside className="sticky hidden w-[248px] shrink-0 flex-col px-4 py-6 lg:flex" data-safe-area-sticky-top style={{ top: "var(--safe-area-inset-top)", height: "calc(100dvh - var(--safe-area-inset-top))" }}>
+        <aside className="sticky hidden w-[248px] shrink-0 flex-col px-4 py-6 xl:flex" data-safe-area-sticky-top style={{ top: "var(--safe-area-inset-top)", height: "calc(100dvh - var(--safe-area-inset-top))" }}>
           <div className="flex items-center gap-2.5 px-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-white"><Zap size={18} fill="currentColor" /></span>
             <span className="text-[19px] font-bold tracking-tight">JobPulse</span>
@@ -457,11 +459,11 @@ export default function App() {
         </aside>
 
         {/* Main column */}
-        <div className="min-w-0 flex-1 px-4 pb-16 pt-4 sm:px-6 lg:px-8 lg:pt-6">
+        <div className="min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pt-6 xl:pb-16">
           {/* Top bar */}
           <header className="sticky z-30 -mx-1 bg-[var(--bg)]/85 px-1 py-2 backdrop-blur-xl" data-safe-area-sticky-top style={{ top: "var(--safe-area-inset-top)" }}>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-white lg:hidden"><Zap size={17} fill="currentColor" /></span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-white xl:hidden"><Zap size={17} fill="currentColor" /></span>
               <label className="relative min-w-0 flex-1 sm:max-w-md">
                 <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--faint)]" />
                 <input value={search} onChange={(e) => { setSearch(e.target.value); if (view !== "dashboard" && view !== "live" && view !== "saved") setView("dashboard"); }} placeholder="Search title, company or skill" className="w-full rounded-full bg-[var(--surface)] py-2.5 pl-10 pr-4 text-[15px] shadow-sm ring-1 ring-[var(--line)] outline-none placeholder:text-[var(--faint)] focus:ring-2 focus:ring-[var(--accent)]" />
@@ -470,23 +472,15 @@ export default function App() {
                 <span className={`h-2 w-2 rounded-full ${liveOn ? "live-dot bg-[var(--green)]" : "bg-[var(--faint)]"}`} />
                 API Connected · {liveOn ? "Live" : "Paused"}
               </span>
-              <button type="button" onClick={refresh} aria-label="Refresh jobs" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] shadow-sm ring-1 ring-[var(--line)] transition hover:text-[var(--accent)]">
+              <button type="button" onClick={refresh} aria-label="Refresh jobs" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] shadow-sm ring-1 ring-[var(--line)] transition hover:text-[var(--accent)] sm:h-10 sm:w-10">
                 <RefreshCw size={17} className={syncing ? "animate-spin" : ""} />
               </button>
-              <button type="button" onClick={() => setNotifOpen(true)} aria-label="Open notifications" className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] shadow-sm ring-1 ring-[var(--line)] transition hover:text-[var(--accent)]">
+              <button type="button" onClick={() => setNotifOpen(true)} aria-label="Open notifications" className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] shadow-sm ring-1 ring-[var(--line)] transition hover:text-[var(--accent)] sm:h-10 sm:w-10">
                 <Bell size={17} />
                 {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[11px] font-bold text-white">{unread}</span>}
               </button>
-              <button type="button" onClick={() => setView("settings")} aria-label="Your profile and settings" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[13px] font-bold text-white">JP</button>
+              <button type="button" onClick={() => setView("settings")} aria-label="Your profile and settings" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[13px] font-bold text-white sm:h-10 sm:w-10">JP</button>
             </div>
-            {/* Mobile nav */}
-            <nav className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 lg:hidden">
-              {nav.map((n) => (
-                <button key={n.id} type="button" onClick={() => setView(n.id)} className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-medium transition ${view === n.id ? "bg-[var(--ink)] text-white" : "bg-[var(--surface)] text-[var(--muted)] ring-1 ring-[var(--line)]"}`}>
-                  {n.label}{n.badge ? ` (${n.badge})` : ""}
-                </button>
-              ))}
-            </nav>
           </header>
 
           {/* Heading */}
@@ -509,7 +503,7 @@ export default function App() {
             <>
               <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" aria-label="Job stats">
                 {stats.map((s) => (
-                  <div key={s.label} className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm ring-1 ring-[var(--line)]">
+                  <div key={s.label} className="last:col-span-2 rounded-3xl bg-[var(--surface)] p-4 shadow-sm ring-1 ring-[var(--line)] sm:last:col-span-1">
                     <p className="text-[clamp(24px,4vw,32px)] font-bold leading-none tracking-tight">{s.value}</p>
                     <p className="mt-2 text-[13px] font-medium text-[var(--muted)]">{s.label}</p>
                   </div>
@@ -668,6 +662,20 @@ export default function App() {
         </div>
       </div>
 
+      <nav aria-label="Primary navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 px-1.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(29,29,31,0.06)] backdrop-blur-xl xl:hidden">
+        <div className="mx-auto flex w-full max-w-[640px] items-stretch justify-between gap-0.5">
+          {nav.map((n) => (
+            <button key={n.id} type="button" onClick={() => setView(n.id)} aria-label={n.label} aria-current={view === n.id ? "page" : undefined} className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-semibold leading-tight transition sm:text-[11px] ${view === n.id ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted)]"}`}>
+              <span className="relative">
+                <n.icon size={19} strokeWidth={view === n.id ? 2.4 : 1.8} />
+                {!!n.badge && <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white">{n.badge}</span>}
+              </span>
+              <span className="max-w-full truncate">{n.id === "platforms" ? "Sources" : n.id === "dashboard" ? "Home" : n.id === "live" ? "Feed" : n.id === "saved" ? "Saved" : n.label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+
       {/* Notification drawer */}
       {notifOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/30 pt-[max(1rem,var(--safe-area-inset-top))] backdrop-blur-sm" onClick={() => setNotifOpen(false)}>
@@ -762,7 +770,7 @@ export default function App() {
 
       {/* Toast */}
       {toast && (
-        <div className="toast-in fixed bottom-5 left-1/2 z-[60] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-2xl bg-[var(--ink)] px-4 py-3.5 text-white shadow-2xl sm:left-auto sm:right-5 sm:translate-x-0" role="status">
+        <div className="toast-in fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-[60] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-2xl bg-[var(--ink)] px-4 py-3.5 text-white shadow-2xl sm:left-auto sm:right-5 sm:translate-x-0 xl:bottom-5" role="status">
           <div className="flex items-start gap-2.5">
             <Bell size={17} className="mt-0.5 shrink-0 text-violet-300" />
             <p className="min-w-0 flex-1 text-sm font-medium leading-snug [overflow-wrap:anywhere]">{toast}</p>
