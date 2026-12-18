@@ -494,7 +494,7 @@ export default function App() {
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent)] text-white"><Zap size={21} fill="currentColor" /></span>
             <div>
-              <p className="text-xl font-bold tracking-tight">JobPulse</p>
+              <p className="text-xl font-bold tracking-tight">JOBnotif</p>
               <p className="text-sm text-[var(--muted)]">Admin dashboard</p>
             </div>
           </div>
@@ -536,7 +536,7 @@ export default function App() {
         <aside className="sticky hidden w-[248px] shrink-0 flex-col px-4 py-6 xl:flex" data-safe-area-sticky-top style={{ top: "var(--safe-area-inset-top)", height: "calc(100dvh - var(--safe-area-inset-top))" }}>
           <div className="flex items-center gap-2.5 px-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-white"><Zap size={18} fill="currentColor" /></span>
-            <span className="text-[19px] font-bold tracking-tight">JobPulse</span>
+            <span className="text-[19px] font-bold tracking-tight">JOBnotif</span>
           </div>
           <nav className="mt-8 space-y-1">
             {nav.map((n) => (
