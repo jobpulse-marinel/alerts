@@ -1,6 +1,6 @@
 # JobPulse - Digital Marketing Job Notification Dashboard
 
-API powered job notification dashboard for online jobs related to Digital Marketing, Affiliate Marketing, Email Marketing, SEO, Paid Ads, Social Media, CRM Automation, Content Marketing, and Influencer Marketing.
+API powered job notification dashboard for online jobs related to Digital Marketing, Affiliate Marketing, Email Marketing, SEO, Paid Ads, Social Media, CRM Automation, Content Marketing, Content Strategist, Tiktok Marketing, Tiktok Affiliate Marketing, Tiktok Strategist, Tiktok Content Strategist, Tiktok Affiliate Management, Discord Management, Community Management and Influencer Marketing.
 
 Live sources concept: LinkedIn, Indeed, Remote OK, We Work Remotely, Upwork, Glassdoor, Wellfound, and JobStreet.
 
