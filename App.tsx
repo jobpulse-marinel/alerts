@@ -549,6 +549,8 @@ export default function App() {
   const savedList = visibleJobs.filter((j) => saved[j.id]);
   const allSavedList = jobs.filter((j) => saved[j.id] && !prefs.platformsOff.includes(j.platform));
 
+  const authLoading = authStatus === "checking" || loginBusy;
+
   if (authStatus !== "signed-in") {
     return (
       <main
@@ -556,16 +558,17 @@ export default function App() {
         style={{ paddingTop: "max(3rem, var(--safe-area-inset-top))", paddingBottom: "max(3rem, env(safe-area-inset-bottom))" }}
       >
         <section className="w-full max-w-[400px]">
-          <div className="mb-9 flex items-center justify-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#171717] text-white">
+          <div className="mb-9 flex items-center justify-center gap-2.5" aria-label="JobPulse">
+            <span className={`brand-mark flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#171717] text-white ${authLoading ? "brand-mark-loading" : ""}`} aria-hidden="true">
               <Zap size={19} fill="currentColor" />
             </span>
-            <span className="text-[21px] font-semibold tracking-[-0.7px]">JobPulse</span>
+            <span className={`brand-title text-[21px] font-semibold tracking-[-0.7px] ${authLoading ? "brand-title-loading" : ""}`}>JobPulse</span>
           </div>
 
           <div className="rounded-2xl border border-[#e5e5e5] bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.035)] sm:p-8">
             {authStatus === "checking" ? (
               <div className="py-5 text-center">
+                <span className="login-loader mx-auto mb-3 block" aria-hidden="true" />
                 <p className="text-[15px] font-medium text-[#525252]" role="status">Checking your sign-in...</p>
               </div>
             ) : authStatus === "error" ? (
