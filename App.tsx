@@ -551,45 +551,97 @@ export default function App() {
 
   if (authStatus !== "signed-in") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--bg)] px-4 py-10" style={{ paddingTop: "max(2.5rem, var(--safe-area-inset-top))", paddingBottom: "max(2.5rem, env(safe-area-inset-bottom))" }}>
-        <section className="w-full max-w-md rounded-[28px] bg-[var(--surface)] p-6 shadow-[0_12px_48px_rgba(29,29,31,0.08)] ring-1 ring-[var(--line)] sm:p-8">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent)] text-white"><Zap size={21} fill="currentColor" /></span>
-            <div>
-              <p className="text-xl font-bold tracking-tight">JobPulse</p>
-              <p className="text-sm text-[var(--muted)]">Admin dashboard</p>
-            </div>
+      <main
+        className="flex min-h-screen items-center justify-center bg-[#fafafa] px-5 py-12 text-[#171717]"
+        style={{ paddingTop: "max(3rem, var(--safe-area-inset-top))", paddingBottom: "max(3rem, env(safe-area-inset-bottom))" }}
+      >
+        <section className="w-full max-w-[400px]">
+          <div className="mb-9 flex items-center justify-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#171717] text-white">
+              <Zap size={19} fill="currentColor" />
+            </span>
+            <span className="text-[21px] font-semibold tracking-[-0.7px]">JobPulse</span>
           </div>
-          {authStatus === "checking" ? (
-            <p className="mt-8 text-sm text-[var(--muted)]" role="status">Checking your sign-in...</p>
-          ) : authStatus === "error" ? (
-            <div className="mt-7">
-              <p className="text-lg font-semibold">Sign-in unavailable</p>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{loginError}</p>
-              <button type="button" onClick={() => window.location.reload()} className="mt-5 rounded-full bg-[var(--ink)] px-5 py-2.5 text-sm font-semibold text-white">Retry</button>
-            </div>
-          ) : (
-            <form className="mt-8 space-y-4" onSubmit={submitLogin}>
+
+          <div className="rounded-2xl border border-[#e5e5e5] bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.035)] sm:p-8">
+            {authStatus === "checking" ? (
+              <div className="py-5 text-center">
+                <p className="text-[15px] font-medium text-[#525252]" role="status">Checking your sign-in...</p>
+              </div>
+            ) : authStatus === "error" ? (
               <div>
-                <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
-                <p className="mt-1 text-sm text-[var(--muted)]">Sign in to continue to your dashboard.</p>
+                <h1 className="text-[21px] font-semibold tracking-[-0.6px]">Sign-in unavailable</h1>
+                <p className="mt-2 text-sm leading-6 text-[#737373]">{loginError}</p>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-6 w-full rounded-lg bg-[#171717] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#333333] focus:outline-none focus:ring-2 focus:ring-[#a3a3a3] focus:ring-offset-2"
+                >
+                  Try again
+                </button>
               </div>
-              <label className="block text-sm font-medium" htmlFor="admin-email">Email
-                <input id="admin-email" type="email" autoComplete="username" required maxLength={320} value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} className="mt-1.5 w-full rounded-2xl bg-[var(--bg)] px-4 py-3 text-base ring-1 ring-[var(--line)] outline-none focus:ring-2 focus:ring-[var(--accent)]" />
-              </label>
-              <label className="block text-sm font-medium" htmlFor="admin-password">Password
-                <input id="admin-password" type="password" autoComplete="current-password" required maxLength={1024} value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} className="mt-1.5 w-full rounded-2xl bg-[var(--bg)] px-4 py-3 text-base ring-1 ring-[var(--line)] outline-none focus:ring-2 focus:ring-[var(--accent)]" />
-              </label>
-              <div className="flex justify-center py-1" aria-label="Security verification">
-                <div ref={turnstileContainer} />
-              </div>
-              {turnstileStatus === "loading" && <p className="text-center text-xs text-[var(--muted)]" role="status">Loading security verification...</p>}
-              {loginError && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{loginError}</p>}
-              <button type="submit" disabled={loginBusy || !turnstileToken} className="w-full rounded-full bg-[var(--accent)] px-5 py-3 text-[15px] font-semibold text-white transition hover:opacity-90 disabled:cursor-wait disabled:opacity-60">
-                {loginBusy ? "Signing in..." : "Sign in"}
-              </button>
-            </form>
-          )}
+            ) : (
+              <>
+                <div className="mb-7 text-center">
+                  <h1 className="text-[23px] font-semibold tracking-[-0.8px]">Log in to JobPulse</h1>
+                  <p className="mt-2 text-sm leading-5 text-[#737373]">Welcome back. Enter your admin credentials to continue.</p>
+                </div>
+
+                <form className="space-y-5" onSubmit={submitLogin}>
+                  <label className="block text-[13px] font-medium text-[#262626]" htmlFor="admin-email">
+                    Email
+                    <input
+                      id="admin-email"
+                      type="email"
+                      autoComplete="username"
+                      required
+                      maxLength={320}
+                      value={loginEmail}
+                      onChange={(event) => setLoginEmail(event.target.value)}
+                      placeholder="you@company.com"
+                      className="mt-2 w-full rounded-lg border border-[#d4d4d4] bg-white px-3.5 py-3 text-[14px] text-[#171717] outline-none transition placeholder:text-[#a3a3a3] hover:border-[#a3a3a3] focus:border-[#525252] focus:ring-2 focus:ring-[#171717]/10"
+                    />
+                  </label>
+
+                  <label className="block text-[13px] font-medium text-[#262626]" htmlFor="admin-password">
+                    Password
+                    <input
+                      id="admin-password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      maxLength={1024}
+                      value={loginPassword}
+                      onChange={(event) => setLoginPassword(event.target.value)}
+                      placeholder="Enter your password"
+                      className="mt-2 w-full rounded-lg border border-[#d4d4d4] bg-white px-3.5 py-3 text-[14px] text-[#171717] outline-none transition placeholder:text-[#a3a3a3] hover:border-[#a3a3a3] focus:border-[#525252] focus:ring-2 focus:ring-[#171717]/10"
+                    />
+                  </label>
+
+                  <div className="flex justify-center py-1" aria-label="Security verification">
+                    <div ref={turnstileContainer} />
+                  </div>
+                  {turnstileStatus === "loading" && (
+                    <p className="text-center text-xs text-[#737373]" role="status">Loading security verification...</p>
+                  )}
+                  {loginError && (
+                    <p className="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3.5 py-3 text-[13px] leading-5 text-[#b91c1c]" role="alert">{loginError}</p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={loginBusy || !turnstileToken}
+                    className="w-full rounded-lg bg-[#171717] px-4 py-3 text-[14px] font-semibold text-white transition hover:bg-[#333333] focus:outline-none focus:ring-2 focus:ring-[#a3a3a3] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {loginBusy ? "Signing in..." : "Log in"}
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+
+          <p className="mt-6 text-center text-[12px] leading-5 text-[#a3a3a3]">
+            Secure administrator access · Protected by Cloudflare
+          </p>
         </section>
       </main>
     );
