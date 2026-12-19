@@ -177,6 +177,15 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (!confirmation) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !confirmationBusy) setConfirmation(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [confirmation, confirmationBusy]);
+
+  useEffect(() => {
     let active = true;
     fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => {
@@ -426,10 +435,11 @@ export default function App() {
     showToast(`Deleted alert "${a.keyword}"`);
   }
 
-  async function togglePlatform(name: string) {
+  async function togglePlatform(name: string): Promise<boolean> {
     const off = prefs.platformsOff.includes(name);
     const ok = await persistPrefs({ ...prefs, platformsOff: off ? prefs.platformsOff.filter((x) => x !== name) : [...prefs.platformsOff, name] });
     if (ok) showToast(off ? `${name} reconnected` : `${name} disconnected. Its jobs are hidden.`);
+    return ok;
   }
 
   const unread = notifs.filter((n) => !prefs.readIds.includes(n.id)).length;
@@ -518,7 +528,7 @@ export default function App() {
               <button type="button" onClick={() => apply(job)} className={`rounded-full px-4 py-2 text-sm font-semibold transition ${applied ? "bg-[var(--green-soft)] text-[var(--green)]" : "bg-[var(--ink)] text-white hover:bg-[var(--accent)]"}`}>
                 {applied ? "Applied" : "Apply"}
               </button>
-              <button type="button" onClick={() => isSaved ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${job.title}” at ${job.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: () => toggleSave(job) }) : void toggleSave(job)} aria-pressed={isSaved} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition ${isSaved ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "text-[var(--ink)] ring-[var(--line)] hover:ring-[var(--accent)]"}`}>
+              <button type="button" onClick={() => isSaved ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${job.title}” at ${job.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: async () => { await toggleSave(job); if (saved[job.id]) throw new Error("Could not remove the saved job. Please try again."); } }) : void toggleSave(job)} aria-pressed={isSaved} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition ${isSaved ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "text-[var(--ink)] ring-[var(--line)] hover:ring-[var(--accent)]"}`}>
                 <Bookmark size={15} fill={isSaved ? "currentColor" : "none"} />{isSaved ? "Saved" : "Save"}
               </button>
               <button type="button" onClick={() => toggleBell(job)} aria-pressed={bellOn} aria-label={`Job alerts for ${job.title}`} className={`inline-flex h-9 w-9 items-center justify-center rounded-full ring-1 transition ${bellOn ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "text-[var(--muted)] ring-[var(--line)] hover:text-[var(--accent)]"}`}>
@@ -871,7 +881,7 @@ export default function App() {
                           <span className={`h-2 w-2 rounded-full ${off ? "bg-[var(--faint)]" : "bg-[var(--green)]"}`} />{off ? "Disconnected" : "Connected"}
                         </p>
                       </div>
-                      <button type="button" role="switch" aria-checked={!off} aria-label={`Toggle ${p}`} onClick={() => off ? void togglePlatform(p) : requestConfirmation({ title: `Disconnect ${p}?`, message: `Jobs from ${p} will be hidden from your feed until you reconnect this source.`, confirmLabel: "Disconnect source", destructive: true, onConfirm: () => togglePlatform(p) })} className={`relative h-8 w-[52px] shrink-0 rounded-full transition ${off ? "bg-[var(--line)]" : "bg-[var(--green)]"}`}>
+                      <button type="button" role="switch" aria-checked={!off} aria-label={`Toggle ${p}`} onClick={() => off ? void togglePlatform(p) : requestConfirmation({ title: `Disconnect ${p}?`, message: `Jobs from ${p} will be hidden from your feed until you reconnect this source.`, confirmLabel: "Disconnect source", destructive: true, onConfirm: async () => { if (!(await togglePlatform(p))) throw new Error(`Could not disconnect ${p}. Please try again.`); } })} className={`relative h-8 w-[52px] shrink-0 rounded-full transition ${off ? "bg-[var(--line)]" : "bg-[var(--green)]"}`}>
                         <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${off ? "left-1" : "left-[24px]"}`} />
                       </button>
                     </div>
@@ -1028,7 +1038,7 @@ export default function App() {
                 <button type="button" onClick={() => apply(selected)} className={`rounded-full px-5 py-3 text-[15px] font-semibold transition ${prefs.appliedIds.includes(selected.id) ? "bg-[var(--green-soft)] text-[var(--green)]" : "bg-[var(--ink)] text-white hover:bg-[var(--accent)]"}`}>
                   {prefs.appliedIds.includes(selected.id) ? "Applied" : `Apply via ${selected.platform}`}
                 </button>
-                <button type="button" onClick={() => saved[selected.id] ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${selected.title}” at ${selected.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: () => toggleSave(selected) }) : void toggleSave(selected)} className={`inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-[15px] font-semibold ring-1 transition ${saved[selected.id] ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "ring-[var(--line)]"}`}>
+                <button type="button" onClick={() => saved[selected.id] ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${selected.title}” at ${selected.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: async () => { await toggleSave(selected); if (saved[selected.id]) throw new Error("Could not remove the saved job. Please try again."); } }) : void toggleSave(selected)} className={`inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-[15px] font-semibold ring-1 transition ${saved[selected.id] ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "ring-[var(--line)]"}`}>
                   <Bookmark size={16} fill={saved[selected.id] ? "currentColor" : "none"} />{saved[selected.id] ? "Saved" : "Save job"}
                 </button>
                 <button type="button" onClick={() => toggleBell(selected)} className={`inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-[15px] font-semibold ring-1 transition ${prefs.bellIds.includes(selected.id) ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "ring-[var(--line)]"}`}>
