@@ -1,4 +1,4 @@
-# JobPulse Cloudflare Security and Runtime
+# JobPulse Cloudflare Security and Live Job Feed
 
 ## Production scope
 
@@ -8,66 +8,69 @@
 - Production host: `https://alerts-dzx.pages.dev`
 - GitHub source: `jobpulse-marinel/alerts`
 
-## Production authentication configuration
+## Production secrets and bindings
 
-The Pages project has four encrypted production secrets:
+Four encrypted production secrets are configured: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET`, and `TURNSTILE_SECRET_KEY`. Secret values are never stored in Git or returned by the Cloudflare settings API.
 
-- `ADMIN_EMAIL`
-- `ADMIN_PASSWORD`
-- `SESSION_SECRET`
-- `TURNSTILE_SECRET_KEY`
-
-The values are intentionally not stored in Git and cannot be read back from the Pages settings API.
-
-### Pages Functions binding
-
-| Binding | Resource | Purpose |
+| Binding | Cloudflare resource | Purpose |
 | --- | --- | --- |
-| `AUTH_KV` | `JobPulse Auth Security` (`21c0d7985cbd4ec08300cd00ff9ba856`) | Server-side session records and hashed login-failure counters |
+| `AUTH_KV` | `JobPulse Auth Security` — `21c0d7985cbd4ec08300cd00ff9ba856` | Revocable session records and hashed login-failure counters |
+| `JOBS_CACHE_KV` | `JobPulse Public Jobs Cache` — `4c088514fe4c4c359fd3227ae5509b41` | 15-minute cache for normalized public job feeds |
 
-Preview environment deliberately has no production authentication secrets or production KV binding. Do not copy production credentials into preview deployments.
+The preview environment intentionally has no production secrets or production KV bindings.
 
-## Implemented controls
+## Authentication controls
 
-- Turnstile server-side verification checks success, request hostname, and action `login`.
+- Turnstile server-side verification checks success, hostname, and the `login` action.
 - Login requests require same-origin `Origin` and reject cross-site Fetch Metadata.
-- JSON body is bounded to 4 KiB and malformed UTF-8 / invalid JSON is rejected.
-- Login failure counters are keyed by SHA-256 hashes of the client IP and normalized account identifier; ten failed attempts trigger a 15-minute cooldown.
+- JSON request bodies are bounded to 4 KiB; malformed UTF-8 and invalid JSON are rejected.
+- Login failures are counted against SHA-256 hashes of the IP address and normalized account identifier. Ten failures trigger a 15-minute cooldown.
 - Session cookies use the `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Strict`, and `Path=/`.
-- Session signatures use HMAC-SHA-256; random session identifiers are stored in KV with an eight-hour TTL.
-- Logout deletes the server-side session record as well as clearing the browser cookie.
-- Session and authentication responses are marked `no-store`.
-- Pages Functions middleware and static asset headers apply CSP, HSTS, frame protection, MIME sniffing protection, referrer policy, and a restrictive Permissions Policy.
-- Hashed Vite assets are cacheable as immutable; the HTML entry point is not cached.
+- HMAC-SHA-256 signs random session identifiers; KV stores the session record for an eight-hour TTL.
+- Logout deletes the server-side session record and clears the cookie.
+- Authentication responses use `no-store`.
+- Pages Functions middleware and static asset headers apply CSP, HSTS, frame protection, MIME sniffing protection, referrer policy, and restrictive Permissions Policy.
+- Vite hashed assets are immutable-cacheable; the HTML entry point is not cached.
 
-### Rate-limit note
+KV is eventually consistent, so the login throttle is best-effort rather than an atomic global counter. The current `pages.dev` hostname is not attached to a customer-managed DNS zone, so zone-level WAF rate limiting is not available on that hostname. Add WAF rate limiting if a custom domain is connected.
 
-KV is an eventually consistent store. The login throttle is a useful best-effort application control, not a globally atomic counter. The production hostname is currently a `pages.dev` hostname without a customer-managed zone, so a zone WAF rate-limit rule cannot be attached to it. Add WAF rate limiting if a custom domain is connected. Keep Turnstile enabled.
+## Live job discovery
 
-## Bindings, data, and queues
+The authenticated same-origin endpoint `GET /api/jobs` fetches and normalizes public listings from three sources:
 
-The production Pages project currently has no D1 database, no records API Worker, and no queue. The dashboard's sample listings and live simulation are frontend demo behavior. It does not currently run a real job-source ingestion or notification pipeline.
+| Source | Feed | Application route / attribution |
+| --- | --- | --- |
+| Remote OK | `https://remoteok.com/api` | Opens the original Remote OK listing; display Remote OK as source and link to that listing |
+| Jobicy | `https://jobicy.com/api/jobs?count=100` | Opens the original Jobicy listing URL for public API access; display Jobicy as source and link back |
+| We Work Remotely | `https://weworkremotely.com/remote-jobs.rss` | Opens the original WWR listing; attribute and link to WWR |
 
-No queue was created intentionally: a Queue without a real producer and a deployed consumer would accumulate messages without processing them. Pages Functions can publish to supported Queue producer bindings, but Queue consumers require a Worker. When a real ingestion/notification backend is commissioned, deploy a dedicated Worker API and a separate Queue consumer with:
-- a producer binding for job-ingestion or notification events;
-- a single consumer per queue;
-- explicit acknowledgement only after durable processing;
-- bounded retries and a dead-letter queue;
-- idempotency keys and deduplication for at-least-once delivery;
-- monitoring and a documented DLQ replay procedure.
+The API validates that every source URL is HTTPS and belongs to the expected provider host before returning it to the frontend. It deduplicates listings by employer and title, normalizes categories, types, dates, tags, and salary fields, and continues to return available providers if one feed is temporarily unavailable.
 
-Do not add D1, R2, or extra queues until a real data model, ingestion source, and retention policy are defined.
+Feed responses are cached in `JOBS_CACHE_KV` for 15 minutes. The dashboard refreshes automatically every 15 minutes while Live Feed is enabled; manual refresh is available. The public job-feed endpoint requires a valid JobPulse admin session. Source listings remain on their original platforms: JobPulse does not submit applications or claim that opening a listing means an application was submitted.
 
-## Operational verification
+### External job-board discovery
 
-After a production deployment:
-1. Confirm the Pages project still exposes the four production secret names and `AUTH_KV` binding (secret values must remain hidden).
-2. Confirm preview has no production secrets or production KV binding.
+The dashboard also offers search links to external destinations including LinkedIn, Indeed Philippines, JobStreet Philippines, Glassdoor, Wellfound, Upwork, OnlineJobs.ph, Kalibrr, Bossjob Philippines, PhilJobNet, WorkAbroad.ph, Jora Philippines, Careerjet Philippines, Monster, Google Jobs, Remote OK, Jobicy, and We Work Remotely.
+
+These are external search shortcuts, not authenticated or integrated APIs. Their results are not counted as connected feeds and are not copied into the JobPulse live listing database. No scraping is performed against these destinations.
+
+## Data, queues, and persistence
+
+The production project currently has no D1 database, notification Queue, or separate records API. The live feed is read-only and cached in KV. Saved jobs, alerts, preferences, and application tracking still require a compatible authenticated records API before they can be considered durable across devices or sessions.
+
+No queue was created because there is no scheduled ingestion producer, notification consumer, or durable application-record workflow to process messages. A queue without a consumer would strand messages. If asynchronous notifications or scheduled ingestion are later added, implement a dedicated Worker producer/consumer, idempotency keys, bounded retries, dead-letter queue, observability, and a replay runbook. Do not add D1, R2, or Queues until the relevant persistence model and retention policy are defined.
+
+## Verification checklist
+
+1. Confirm the four production secret names and both KV bindings are present; never expose secret values.
+2. Confirm preview has no production secrets or KV bindings.
 3. Confirm the login page loads and Turnstile completes on the production hostname.
 4. Confirm a valid login creates the `__Host-jobpulse_session` cookie.
 5. Confirm `GET /api/auth/session` reports authenticated while signed in.
-6. Confirm logout clears the cookie and the same session token is rejected afterward.
+6. Confirm logout clears the cookie and revokes the server-side session.
 7. Confirm repeated invalid credentials eventually return HTTP 429 with `Retry-After`.
-8. Confirm the browser console has no CSP violations affecting Turnstile or the app.
+8. Confirm `GET /api/jobs` requires authentication, returns provider attribution and source URLs, and caches results.
+9. Confirm each Apply now action opens the source listing on the original provider.
+10. Confirm browser CSP does not block the app or Turnstile.
 
 Never log passwords, Turnstile tokens, session cookies, or secret values.
