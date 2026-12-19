@@ -10,7 +10,7 @@ This guide deploys the dashboard and its Cloudflare Pages Functions to Cloudflar
 - Preview deployments for pull requests
 - An optional connection to a separately deployed API
 
-This repository does not contain a D1 schema or real job-source integrations. Without a separate records API, save/alert/preferences changes are not persisted across browser sessions. The “Simulate Live API Fetch” control adds sample data; it does not fetch jobs from job boards.
+The Pages Functions include an authenticated live-jobs endpoint that reads public feeds from Remote OK, Jobicy, and We Work Remotely, normalizes listings, validates original source links, and caches results in KV for 15 minutes. The dashboard also links to external job-search destinations. Saved jobs, alerts, and preferences still require a separate compatible records API for durable persistence.
 
 ## Prerequisites
 
@@ -42,7 +42,7 @@ Confirm that the build completes and creates the `dist/` directory. Do not commi
 
    | Setting | Value |
    | --- | --- |
-   | Project name | `jobpulse-alerts` |
+   | Project name | `alerts` |
    | Production branch | `main` |
    | Framework preset | `Vite` |
    | Build command | `npm run build` |
@@ -75,6 +75,19 @@ The login is implemented by same-origin Cloudflare Pages Functions. `ADMIN_EMAIL
 5. Visit the Pages URL, sign in with the configured admin email and password, and confirm the dashboard opens. Use **Settings** → **Sign out** to verify logout.
 
 The app uses an `HttpOnly`, `Secure`, `SameSite=Strict` `__Host-` session cookie signed by `SESSION_SECRET`; the cookie expires after eight hours and its server-side session record is stored in the `AUTH_KV` binding so logout can revoke it. Login attempts are throttled per hashed IP and admin identifier for 15 minutes after ten failures. Turnstile is verified server-side, including hostname and action. Passwords and secrets are never embedded in the client bundle.
+
+### Configure the production KV bindings
+
+Under **Production** → **Functions** → **KV namespace bindings**, confirm both bindings are present:
+
+| Variable name | KV namespace |
+| --- | --- |
+| `AUTH_KV` | `JobPulse Auth Security` |
+| `JOBS_CACHE_KV` | `JobPulse Public Jobs Cache` |
+
+These are already configured on the production Pages project. Keep both bindings out of Preview; do not attach the production authentication or cache namespaces to untrusted preview builds.
+
+The authenticated `GET /api/jobs` Pages Function fetches Remote OK, Jobicy, and We Work Remotely public feeds. It validates source hostnames, deduplicates and normalizes listings, and caches the response in `JOBS_CACHE_KV` for 15 minutes. Each listing's Apply now action opens its original provider listing; JobPulse does not submit applications. See [CLOUDFLARE_SECURITY.md](CLOUDFLARE_SECURITY.md) for provider attribution and data handling details.
 
 For pull-request previews, either leave authentication secrets unset (the preview login remains unavailable) or create a separate set of non-production credentials and a separate `SESSION_SECRET` under **Preview**. Do not reuse the production password in preview environments.
 
@@ -116,7 +129,7 @@ If you have deployed a compatible API:
 
 `VITE_` variables are included in the public frontend bundle at build time. Never put API keys, passwords, admin secrets, or other private credentials in this variable or in any `VITE_*` variable.
 
-The current production project does not have a records API or `VITE_API_BASE_URL`. Leave it unset until a real, authenticated API is deployed. The dashboard currently uses sample/simulated job data; saved jobs, alerts, and preferences cannot be treated as durable server-side records until that API exists.
+The live job feed is provided by the same-origin `/api/jobs` Pages Function and does not use `VITE_API_BASE_URL`. The optional records API URL is only for persistence of saved jobs, alerts, and preferences. Leave it unset until a real, authenticated records API is deployed; the live listings continue to work without it.
 
 ## 5. Add a custom domain (optional)
 
