@@ -80,15 +80,27 @@ function nowTime() {
 async function api(action: string, args: Record<string, unknown>) {
   const endpoint = import.meta.env.VITE_API_BASE_URL;
   if (!endpoint) throw new Error("API endpoint is not configured");
-  const res = await fetch(`${endpoint.replace(/\/$/, "")}/actions`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action, args }),
-  });
-  if (!res.ok) throw new Error(`Request failed (${res.status})`);
-  const json = await res.json();
-  if (json && json.error) throw new Error(String(json.error));
-  return json ? json.data : null;
+  let res: Response;
+  try {
+    res = await fetch(`${endpoint.replace(/\/$/, "")}/actions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action, args }),
+    });
+  } catch {
+    throw new Error("Network connection failed. Check your connection and try again.");
+  }
+  let json: any = null;
+  try { json = await res.json(); } catch { /* report an actionable error below */ }
+  if (!res.ok) {
+    const detail = json?.error ?? json?.message;
+    throw new Error(typeof detail === "string" ? detail : `Request failed (HTTP ${res.status})`);
+  }
+  if (json?.error) throw new Error(String(json.error));
+  if (!json || !Object.prototype.hasOwnProperty.call(json, "data")) {
+    throw new Error("The server returned an unexpected response. Please try again.");
+  }
+  return json.data;
 }
 
 const TURNSTILE_SITE_KEY = "0x4AAAAAAG2MZ2lo10nKXmnQ";
@@ -253,16 +265,12 @@ export default function App() {
   }
 
   async function signOut() {
-    try {
-      const response = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
-      if (!response.ok) throw new Error("Could not sign out. Please try again.");
-      setAuthStatus("signed-out");
-      setView("dashboard");
-      setLoginPassword("");
-      setLoginError("");
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Could not sign out");
-    }
+    const response = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    if (!response.ok) throw new Error("Could not sign out. Please try again.");
+    setAuthStatus("signed-out");
+    setView("dashboard");
+    setLoginPassword("");
+    setLoginError("");
   }
 
   /* load saved records */
