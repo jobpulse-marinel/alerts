@@ -51,7 +51,7 @@ Confirm that the build completes and creates the `dist/` directory. Do not commi
 
 8. Leave the build watch paths at their defaults.
 9. Select **Save and Deploy**.
-10. Wait for the first deployment to finish. Cloudflare shows a `https://jobpulse-alerts.pages.dev` address (the exact hostname can differ if that project name is unavailable).
+10. Wait for the first deployment to finish. Cloudflare shows a `https://alerts-dzx.pages.dev` address (the exact hostname can differ if that project name is unavailable).
 11. Open the deployment URL. The login form will appear after you configure the runtime secrets in the next section.
 
 Cloudflare builds the project when commits reach `main`. Pull requests receive preview deployments when enabled for the Pages project.
@@ -60,7 +60,7 @@ Cloudflare builds the project when commits reach `main`. Pull requests receive p
 
 The login is implemented by same-origin Cloudflare Pages Functions. `ADMIN_EMAIL` and `ADMIN_PASSWORD` stored in GitHub Actions are **not** automatically available to a deployed Pages Function. Add them as runtime secrets in Cloudflare:
 
-1. In Cloudflare, open **Workers & Pages** → **jobpulse-alerts** → **Settings** → **Variables and Secrets**.
+1. In Cloudflare, open **Workers & Pages** → **alerts** → **Settings** → **Variables and Secrets**.
 2. Under **Production**, confirm these four entries exist as **Secret** values. The existing production values are already configured; do not replace them unless rotating credentials.
 
    | Name | Value |
@@ -87,7 +87,7 @@ Under **Production** → **Functions** → **KV namespace bindings**, confirm bo
 
 These are already configured on the production Pages project. Keep both bindings out of Preview; do not attach the production authentication or cache namespaces to untrusted preview builds.
 
-The authenticated `GET /api/jobs` Pages Function fetches Remote OK, Jobicy, and We Work Remotely public feeds. It validates source hostnames, deduplicates and normalizes listings, and caches the response in `JOBS_CACHE_KV` for 15 minutes. Each listing's Apply now action opens its original provider listing; JobPulse does not submit applications. See [CLOUDFLARE_SECURITY.md](CLOUDFLARE_SECURITY.md) for provider attribution and data handling details.
+The authenticated `GET /api/jobs` Pages Function fetches Remote OK, Jobicy, and We Work Remotely public feeds. It validates source hostnames, deduplicates and normalizes listings, and caches the response in `JOBS_CACHE_KV` for 15 minutes. Manual refresh is rate-limited to avoid re-fetching within 60 seconds. Each listing's Apply now action opens its original provider listing; JobPulse does not submit applications. See [CLOUDFLARE_SECURITY.md](CLOUDFLARE_SECURITY.md) for provider attribution and data handling details.
 
 For pull-request previews, either leave authentication secrets unset (the preview login remains unavailable) or create a separate set of non-production credentials and a separate `SESSION_SECRET` under **Preview**. Do not reuse the production password in preview environments.
 
@@ -115,7 +115,7 @@ The frontend sends persistence requests to `POST <API base URL>/actions`. The va
 
 If you have deployed a compatible API:
 
-1. Open **Workers & Pages** → **jobpulse-alerts** → **Settings** → **Environment variables**.
+1. Open **Workers & Pages** → **alerts** → **Settings** → **Environment variables**.
 2. Under **Production**, add:
 
    | Variable name | Value |
@@ -135,7 +135,7 @@ The live job feed is provided by the same-origin `/api/jobs` Pages Function and 
 
 For a domain already active in the same Cloudflare account:
 
-1. Open **Workers & Pages** → **jobpulse-alerts** → **Custom domains**.
+1. Open **Workers & Pages** → **alerts** → **Custom domains**.
 2. Select **Set up a custom domain**.
 3. Enter the hostname you want, for example `jobs.example.com`, and select **Continue**.
 4. Follow the dashboard prompts to add/confirm the DNS record.
@@ -171,7 +171,7 @@ Use this only after creating the Pages project in Cloudflare. From the repositor
 npx wrangler login
 npm ci
 npm run build
-npx wrangler pages deploy dist --project-name jobpulse-alerts --branch main
+npx wrangler pages deploy dist --project-name alerts --branch main
 ```
 
 The deploy command prints the deployed URL. For Git-connected Pages projects, prefer pushing to GitHub so Cloudflare retains automatic production and pull-request deployments.
