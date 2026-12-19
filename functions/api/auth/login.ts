@@ -1,16 +1,19 @@
 import {
+  clearLoginFailures,
   constantTimeEqual,
   createSessionCookie,
   hasAuthConfig,
+  isLoginRateLimited,
   isSameOrigin,
   jsonResponse,
+  recordLoginFailure,
   type AuthEnv,
   type PagesFunction,
 } from "../../_shared/auth";
 
 export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
   if (!isSameOrigin(request)) return jsonResponse({ error: "Request not allowed" }, 403);
-  if (!hasAuthConfig(env)) return jsonResponse({ error: "Login is not configured" }, 503);
+  if (!hasAuthConfig(env)) return jsonResponse({ error: "Login security is not configured" }, 503);
   if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return jsonResponse({ error: "Expected JSON request" }, 415);
   }
@@ -46,21 +49,23 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
 
   let body: unknown;
   try {
-    body = JSON.parse(new TextDecoder().decode(bodyBytes));
+    body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bodyBytes));
   } catch {
     return jsonResponse({ error: "Invalid request" }, 400);
   }
 
-  if (!body || typeof body !== "object") return jsonResponse({ error: "Invalid request" }, 400);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return jsonResponse({ error: "Invalid request" }, 400);
   const { email, password, turnstileToken } = body as { email?: unknown; password?: unknown; turnstileToken?: unknown };
-  if (typeof email !== "string" || typeof password !== "string" || email.length > 320 || password.length > 1024) {
-    return jsonResponse({ error: "Invalid email or password" }, 400);
-  }
+  if (
+    typeof email !== "string"
+    || typeof password !== "string"
+    || email.length > 320
+    || password.length > 1024
+  ) return jsonResponse({ error: "Invalid email or password" }, 400);
 
   if (typeof turnstileToken !== "string" || !turnstileToken || turnstileToken.length > 2048) {
     return jsonResponse({ error: "Complete the security verification and try again" }, 400);
   }
-  if (!env.TURNSTILE_SECRET_KEY) return jsonResponse({ error: "Security verification is not configured" }, 503);
 
   let verification: { success?: boolean; hostname?: string; action?: string };
   try {
@@ -72,24 +77,41 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
         response: turnstileToken,
         remoteip: request.headers.get("CF-Connecting-IP") ?? undefined,
       }),
+      signal: AbortSignal.timeout(5000),
     });
     if (!verifyResponse.ok) return jsonResponse({ error: "Security verification is temporarily unavailable" }, 503);
     verification = await verifyResponse.json() as { success?: boolean; hostname?: string; action?: string };
   } catch {
     return jsonResponse({ error: "Security verification is temporarily unavailable" }, 503);
   }
+
   const requestHostname = new URL(request.url).hostname;
   if (!verification.success || verification.hostname !== requestHostname || verification.action !== "login") {
     return jsonResponse({ error: "Security verification failed. Please try again." }, 403);
   }
 
-  const emailMatches = constantTimeEqual(email.trim().toLowerCase(), env.ADMIN_EMAIL.trim().toLowerCase());
-  const passwordMatches = constantTimeEqual(password, env.ADMIN_PASSWORD);
-  if (!emailMatches || !passwordMatches) return jsonResponse({ error: "Incorrect email or password" }, 401);
+  const normalizedEmail = email.trim().toLowerCase();
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  try {
+    if (await isLoginRateLimited(env.AUTH_KV, normalizedEmail, ip)) {
+      return jsonResponse(
+        { error: "Too many unsuccessful sign-in attempts. Wait 15 minutes and try again." },
+        429,
+        { "Retry-After": "900" },
+      );
+    }
 
-  return jsonResponse(
-    { authenticated: true },
-    200,
-    { "Set-Cookie": await createSessionCookie(env.SESSION_SECRET) },
-  );
+    const emailMatches = constantTimeEqual(normalizedEmail, env.ADMIN_EMAIL.trim().toLowerCase());
+    const passwordMatches = constantTimeEqual(password, env.ADMIN_PASSWORD);
+    if (!emailMatches || !passwordMatches) {
+      await recordLoginFailure(env.AUTH_KV, normalizedEmail, ip);
+      return jsonResponse({ error: "Incorrect email or password" }, 401);
+    }
+
+    await clearLoginFailures(env.AUTH_KV, normalizedEmail, ip);
+    const cookie = await createSessionCookie(env.SESSION_SECRET, env.AUTH_KV);
+    return jsonResponse({ authenticated: true }, 200, { "Set-Cookie": cookie });
+  } catch {
+    return jsonResponse({ error: "Login security storage is temporarily unavailable. Please try again." }, 503);
+  }
 };
