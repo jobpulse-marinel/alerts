@@ -27,7 +27,7 @@ const PLATFORM_META: Record<string, { color: string; soft: string; fetched: numb
 };
 const EXTERNAL_JOB_BOARDS = [
   { name: "LinkedIn", url: (q: string) => `https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(q)}` },
-  { name: "Indeed", url: (q: string) => `https://www.indeed.com/jobs?q=${encodeURIComponent(q)}` },
+  { name: "Indeed", url: (q: string) => `https://ph.indeed.com/jobs?q=${encodeURIComponent(q)}` },
   { name: "JobStreet Philippines", url: (q: string) => `https://ph.jobstreet.com/jobs?keywords=${encodeURIComponent(q)}` },
   { name: "Glassdoor", url: (q: string) => `https://www.glassdoor.com/Job/jobs.htm?sc.keyword=${encodeURIComponent(q)}` },
   { name: "Wellfound", url: (q: string) => `https://wellfound.com/jobs${q ? `?query=${encodeURIComponent(q)}` : ""}` },
@@ -39,6 +39,11 @@ const EXTERNAL_JOB_BOARDS = [
   { name: "Remote OK", url: (q: string) => `https://remoteok.com/remote-${encodeURIComponent(q.toLowerCase().replace(/\s+/g, "-"))}-jobs` },
   { name: "Jobicy", url: (q: string) => `https://jobicy.com/jobs?search=${encodeURIComponent(q)}` },
   { name: "We Work Remotely", url: (_q: string) => "https://weworkremotely.com/remote-jobs" },
+  { name: "PhilJobNet", url: (q: string) => `https://philjobnet.gov.ph/` },
+  { name: "WorkAbroad.ph", url: (_q: string) => "https://www.workabroad.ph/" },
+  { name: "Jora Philippines", url: (q: string) => `https://ph.jora.com/j?sp=search&q=${encodeURIComponent(q)}` },
+  { name: "Careerjet Philippines", url: (q: string) => `https://www.careerjet.ph/search/jobs?s=${encodeURIComponent(q)}` },
+  { name: "Monster", url: (q: string) => `https://www.monster.com/jobs/search?q=${encodeURIComponent(q)}` },
 ];
 
 const INITIAL_JOBS: Job[] = [];
@@ -805,7 +810,7 @@ export default function App() {
                     <h2 className="font-semibold tracking-tight">Search more job boards</h2>
                     <p className="mt-1 text-sm text-[var(--muted)]">Open matching searches on external platforms. These are search links, not connected feeds.</p>
                   </div>
-                  <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)]">13 destinations</span>
+                  <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)]">18 destinations</span>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {EXTERNAL_JOB_BOARDS.map((board) => {
@@ -889,14 +894,16 @@ export default function App() {
                 const meta = PLATFORM_META[p];
                 const off = prefs.platformsOff.includes(p);
                 const inFeed = jobs.filter((j) => j.platform === p).length;
+                const source = sourceStatus.find((item) => item.name === p);
+                const sourceOnline = source?.status === "online";
                 return (
                   <article key={p} className={`rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)] transition ${off ? "opacity-60" : ""}`}>
                     <div className="flex items-center gap-3">
                       <span className="flex h-11 w-11 items-center justify-center rounded-2xl text-[16px] font-bold" style={{ background: meta.soft, color: meta.color }}>{p.charAt(0)}</span>
                       <div className="min-w-0 flex-1">
                         <h2 className="truncate font-semibold">{p}</h2>
-                        <p className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${off ? "text-[var(--faint)]" : "text-[var(--green)]"}`}>
-                          <span className={`h-2 w-2 rounded-full ${off ? "bg-[var(--faint)]" : "bg-[var(--green)]"}`} />{off ? "Disconnected" : "Connected"}
+                        <p className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${off ? "text-[var(--faint)]" : sourceOnline ? "text-[var(--green)]" : "text-amber-600"}`}>
+                          <span className={`h-2 w-2 rounded-full ${off ? "bg-[var(--faint)]" : sourceOnline ? "bg-[var(--green)]" : "bg-amber-500"}`} />{off ? "Disconnected" : sourceOnline ? "Online" : "Not yet verified"}
                         </p>
                       </div>
                       <button type="button" role="switch" aria-checked={!off} aria-label={`Toggle ${p}`} onClick={() => off ? void togglePlatform(p) : requestConfirmation({ title: `Disconnect ${p}?`, message: `Jobs from ${p} will be hidden from your feed until you reconnect this source.`, confirmLabel: "Disconnect source", destructive: true, onConfirm: async () => { if (!(await togglePlatform(p))) throw new Error(`Could not disconnect ${p}. Please try again.`); } })} className={`relative h-8 w-[52px] shrink-0 rounded-full transition ${off ? "bg-[var(--line)]" : "bg-[var(--green)]"}`}>
