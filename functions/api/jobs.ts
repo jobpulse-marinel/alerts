@@ -170,11 +170,18 @@ export const onRequestGet: PagesFunction<JobsEnv> = async ({ request, env }) => 
   }
 
   const force = new URL(request.url).searchParams.get("refresh") === "1";
-  if (!force && env.JOBS_CACHE_KV) {
+  let cachedPayload: { jobs?: NormalizedJob[]; sources?: unknown[]; updatedAt?: string } | null = null;
+  if (env.JOBS_CACHE_KV) {
     try {
       const cached = await env.JOBS_CACHE_KV.get(FEED_CACHE_KEY);
-      if (cached) return jsonResponse(JSON.parse(cached), 200, { "X-JobPulse-Cache": "HIT" });
-    } catch { /* upstream refresh below */ }
+      if (cached) {
+        cachedPayload = JSON.parse(cached);
+        const ageSeconds = cachedPayload?.updatedAt ? (Date.now() - new Date(cachedPayload.updatedAt).getTime()) / 1000 : Number.POSITIVE_INFINITY;
+        if (!force || ageSeconds < 60) {
+          return jsonResponse(cachedPayload, 200, { "X-JobPulse-Cache": force ? "RECENT" : "HIT" });
+        }
+      }
+    } catch { cachedPayload = null; /* upstream refresh below */ }
   }
 
   const tasks = [
@@ -207,6 +214,9 @@ export const onRequestGet: PagesFunction<JobsEnv> = async ({ request, env }) => 
     try { await env.JOBS_CACHE_KV.put(FEED_CACHE_KEY, JSON.stringify(payload), { expirationTtl: FEED_TTL_SECONDS }); } catch { /* feed remains usable */ }
   }
   if (!deduped.length && sources.every((source) => source.status === "unavailable")) {
+    if (cachedPayload?.jobs?.length) {
+      return jsonResponse({ ...cachedPayload, stale: true }, 200, { "X-JobPulse-Cache": "STALE" });
+    }
     return jsonResponse({ error: "All job sources are temporarily unavailable", sources, jobs: [] }, 503);
   }
   return jsonResponse(payload, 200, { "X-JobPulse-Cache": "MISS" });
