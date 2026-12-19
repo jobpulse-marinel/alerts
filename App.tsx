@@ -455,18 +455,16 @@ export default function App() {
       if (platformFilter !== "All Platforms" && j.platform !== platformFilter) return false;
       if (typeFilter !== "All types" && j.type !== typeFilter) return false;
       if (remoteOnly && !j.remote) return false;
-      if (prefs.aboveOnly && j.match < prefs.minMatch) return false;
       if (q && !`${j.title} ${j.company} ${j.tags.join(" ")} ${j.category}`.toLowerCase().includes(q)) return false;
       return true;
     });
     if (sort === "salary") return [...list].sort((a, b) => b.salarySort - a.salarySort);
-    if (sort === "match") return [...list].sort((a, b) => b.match - a.match);
     return [...list].sort((a, b) => a.postedMins - b.postedMins);
   }, [jobs, search, category, platformFilter, typeFilter, remoteOnly, sort, prefs]);
 
   const stats = [
     { label: "New Today", value: jobs.filter((j) => j.postedMins < 1440 && !prefs.platformsOff.includes(j.platform)).length },
-    { label: "Matching Jobs", value: jobs.filter((j) => j.match >= 85 && !prefs.platformsOff.includes(j.platform)).length },
+    { label: "Live Listings", value: jobs.filter((j) => !prefs.platformsOff.includes(j.platform)).length },
     { label: "Saved", value: Object.keys(saved).length },
     { label: "Active Alerts", value: alerts.filter((a) => !a.paused).length },
     { label: "Live Job Sources", value: `${sourceStatus.filter((x) => x.status === "online" && !prefs.platformsOff.includes(x.name)).length} / ${PLATFORMS.length}` },
@@ -510,7 +508,7 @@ export default function App() {
                 <span className="block text-[17px] font-semibold leading-snug tracking-tight [overflow-wrap:anywhere] hover:text-[var(--accent)]">{job.title}</span>
                 <span className="mt-0.5 block text-sm text-[var(--muted)] [overflow-wrap:anywhere]">{job.company}</span>
               </button>
-              <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)]">{job.match}% match</span>
+              {job.match > 0 && <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)]">{job.match}% match</span>}
             </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-[var(--muted)]">
               <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: meta.soft, color: meta.color }}>{job.platform} ↗</a>
@@ -561,7 +559,6 @@ export default function App() {
           <select aria-label="Sort jobs" value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-full bg-[var(--surface)] px-3.5 py-2 text-sm font-medium ring-1 ring-[var(--line)] outline-none">
             <option value="newest">Sort: Newest</option>
             <option value="salary">Sort: Highest Salary</option>
-            <option value="match">Sort: Best Match</option>
           </select>
           <button type="button" onClick={() => setRemoteOnly(!remoteOnly)} aria-pressed={remoteOnly} className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium ring-1 transition ${remoteOnly ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "bg-[var(--surface)] text-[var(--muted)] ring-[var(--line)]"}`}>
             <span className={`h-2 w-2 rounded-full ${remoteOnly ? "bg-[var(--accent)]" : "bg-[var(--line)]"}`} />Remote only
@@ -924,7 +921,6 @@ export default function App() {
               {[
                 { key: "push" as const, title: "Instant job notifications", sub: "Notify as soon as a matching role is fetched" },
                 { key: "digest" as const, title: "Daily email digest", sub: "One summary of new marketing roles each morning" },
-                { key: "aboveOnly" as const, title: "Only show strong matches", sub: "Hide roles below your match threshold in the feed" },
               ].map((row) => (
                 <div key={row.key} className="flex items-center gap-4 rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)]">
                   <div className="min-w-0 flex-1">
@@ -937,16 +933,8 @@ export default function App() {
                 </div>
               ))}
               <div className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)]">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="font-semibold">Match threshold</p>
-                  <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-sm font-bold text-[var(--accent)]">{prefs.minMatch}%</span>
-                </div>
-                <input type="range" min={60} max={98} value={prefs.minMatch} aria-label="Match threshold" onChange={(e) => setPrefs({ ...prefs, minMatch: Number(e.target.value) })} onMouseUp={() => persistPrefs(prefs)} onTouchEnd={() => persistPrefs(prefs)} className="mt-4 w-full" />
-                <p className="mt-2 text-sm text-[var(--muted)]">Roles at or above this score count as matching jobs.</p>
-              </div>
-              <div className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)]">
                 <p className="font-semibold">Connected platforms</p>
-                <p className="mt-1 text-sm text-[var(--muted)]">{PLATFORMS.length - prefs.platformsOff.length} of {PLATFORMS.length} sources online · Last synced {lastSync}</p>
+                <p className="mt-1 text-sm text-[var(--muted)]">{sourceStatus.filter((item) => item.status === "online" && !prefs.platformsOff.includes(item.name)).length} of {PLATFORMS.length} feeds responding · Last synced {lastSync}</p>
                 <button type="button" onClick={() => setView("platforms")} className="mt-3 rounded-full bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-white">Manage API sources</button>
               </div>
               <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)]">
@@ -1029,7 +1017,7 @@ export default function App() {
                 <button type="button" onClick={() => setSelected(null)} aria-label="Close job details" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg)] ring-1 ring-[var(--line)]"><X size={16} /></button>
               </div>
               <div className="mt-5 flex flex-wrap gap-2 text-[13px] font-medium">
-                <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1.5 font-semibold text-[var(--accent)]">{selected.match}% match</span>
+                {selected.match > 0 && <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1.5 font-semibold text-[var(--accent)]">{selected.match}% match</span>}
                 <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">{selected.type}</span>
                 <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">{selected.salary}</span>
                 <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">Posted {postedLabel(selected.postedMins)}</span>
