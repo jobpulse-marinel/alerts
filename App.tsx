@@ -496,10 +496,9 @@ export default function App() {
   }
 
   function JobCard({ job }: { job: Job }) {
-    const meta = PLATFORM_META[job.platform];
+    const meta = PLATFORM_META[job.platform] ?? { color: "#666666", soft: "#eeeeee", fetched: 0 };
     const isSaved = !!saved[job.id];
     const bellOn = prefs.bellIds.includes(job.id);
-    const applied = prefs.appliedIds.includes(job.id);
     return (
       <article className="rise rounded-3xl bg-[var(--surface)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.04)] ring-1 ring-[var(--line)] transition hover:shadow-[0_2px_4px_rgba(0,0,0,0.05),0_16px_40px_rgba(0,0,0,0.07)]">
         <div className="flex items-start gap-4">
@@ -515,7 +514,7 @@ export default function App() {
               <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)]">{job.match}% match</span>
             </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-[var(--muted)]">
-              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: meta.soft, color: meta.color }}>{job.platform}</span>
+              <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: meta.soft, color: meta.color }}>{job.platform} ↗</a>
               <span className="inline-flex items-center gap-1"><MapPin size={13} />{job.location}</span>
               <span className="inline-flex items-center gap-1"><Briefcase size={13} />{job.type}</span>
               <span className="inline-flex items-center gap-1"><Clock size={13} />{postedLabel(job.postedMins)}</span>
@@ -528,9 +527,9 @@ export default function App() {
               ))}
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => apply(job)} className="rounded-full bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--accent)]">
+              {job.applyUrl && <button type="button" onClick={() => apply(job)} className="rounded-full bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--accent)]">
                 Apply now ↗
-              </button>
+              </button>}
               <button type="button" onClick={() => isSaved ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${job.title}” at ${job.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: async () => { if (!(await toggleSave(job))) throw new Error("Could not remove the saved job. Please try again."); } }) : void toggleSave(job)} aria-pressed={isSaved} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition ${isSaved ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "text-[var(--ink)] ring-[var(--line)] hover:ring-[var(--accent)]"}`}>
                 <Bookmark size={15} fill={isSaved ? "currentColor" : "none"} />{isSaved ? "Saved" : "Save"}
               </button>
@@ -1020,11 +1019,11 @@ export default function App() {
           <div className="flex min-h-full items-center justify-center">
             <section className="rise w-full max-w-2xl rounded-[28px] bg-[var(--surface)] p-6 shadow-2xl sm:p-8" onClick={(e) => e.stopPropagation()} aria-label="Job details">
               <div className="flex items-start gap-4">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-[20px] font-bold" style={{ background: PLATFORM_META[selected.platform].soft, color: PLATFORM_META[selected.platform].color }}>{selected.company.charAt(0)}</span>
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-[20px] font-bold" style={{ background: (PLATFORM_META[selected.platform] ?? { soft: "#eeeeee", color: "#666666" }).soft, color: (PLATFORM_META[selected.platform] ?? { soft: "#eeeeee", color: "#666666" }).color }}>{selected.company.charAt(0)}</span>
                 <div className="min-w-0 flex-1">
                   <h2 className="text-[clamp(22px,4vw,28px)] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]">{selected.title}</h2>
                   <p className="mt-1 text-[15px] text-[var(--muted)] [overflow-wrap:anywhere]">{selected.company} · {selected.location}</p>
-                  <a href={selected.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex text-sm font-semibold text-[var(--accent)]">Original listing on {selected.platform} ↗</a>
+                  {selected.sourceUrl && <a href={selected.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex text-sm font-semibold text-[var(--accent)]">Original listing on {selected.platform} ↗</a>}
                 </div>
                 <button type="button" onClick={() => setSelected(null)} aria-label="Close job details" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg)] ring-1 ring-[var(--line)]"><X size={16} /></button>
               </div>
@@ -1055,9 +1054,9 @@ export default function App() {
                 {selected.tags.map((t) => <span key={t} className="rounded-full bg-[var(--bg)] px-3 py-1.5 text-[13px] font-medium ring-1 ring-[var(--line)]">{t}</span>)}
               </div>
               <div className="mt-7 flex flex-wrap gap-2">
-                <button type="button" onClick={() => apply(selected)} className="rounded-full bg-[var(--ink)] px-5 py-3 text-[15px] font-semibold text-white transition hover:bg-[var(--accent)]">
+                {selected.applyUrl && <button type="button" onClick={() => apply(selected)} className="rounded-full bg-[var(--ink)] px-5 py-3 text-[15px] font-semibold text-white transition hover:bg-[var(--accent)]">
                   Apply now on {selected.platform} ↗
-                </button>
+                </button>}
                 <button type="button" onClick={() => saved[selected.id] ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${selected.title}” at ${selected.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: async () => { if (!(await toggleSave(selected))) throw new Error("Could not remove the saved job. Please try again."); } }) : void toggleSave(selected)} className={`inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-[15px] font-semibold ring-1 transition ${saved[selected.id] ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "ring-[var(--line)]"}`}>
                   <Bookmark size={16} fill={saved[selected.id] ? "currentColor" : "none"} />{saved[selected.id] ? "Saved" : "Save job"}
                 </button>
