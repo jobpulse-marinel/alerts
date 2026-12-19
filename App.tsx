@@ -17,7 +17,7 @@ type Notif = { id: string; jobId: string; title: string; company: string; platfo
 type Prefs = { platformsOff: string[]; bellIds: string[]; readIds: string[]; appliedIds: string[]; push: boolean; digest: boolean; minMatch: number; aboveOnly: boolean };
 type View = "dashboard" | "live" | "saved" | "alerts" | "platforms" | "settings";
 
-const CATEGORIES = ["All", "Technology", "Customer Support", "Digital Marketing", "Sales", "Administration & Operations", "Human Resources", "Finance", "Design", "Writing", "Other", "Remote"];
+const CATEGORIES = ["All", "Technology", "Data & Analytics", "Customer Support", "Digital Marketing", "Affiliate Marketing", "Email Marketing", "SEO", "Social Media", "Paid Ads / PPC", "Content Marketing", "CRM / Automation", "Influencer Marketing", "Sales", "Administration & Operations", "Human Resources", "Finance", "Design", "Writing", "Legal", "Education", "Healthcare", "Other", "Remote"];
 const PLATFORMS = ["Remote OK", "Jobicy", "We Work Remotely"];
 const TYPES = ["All types", "Full-time", "Part-time", "Contract", "Freelance", "Internship"];
 const PLATFORM_META: Record<string, { color: string; soft: string; fetched: number }> = {
