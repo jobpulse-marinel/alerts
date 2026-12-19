@@ -125,6 +125,8 @@ export default function App() {
   const [syncing, setSyncing] = useState(false);
   const [lastSync, setLastSync] = useState(nowTime());
   const [toast, setToast] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<{ title: string; message: string; confirmLabel: string; destructive?: boolean; onConfirm: () => void | Promise<void> } | null>(null);
+  const [confirmationBusy, setConfirmationBusy] = useState(false);
   const [authStatus, setAuthStatus] = useState<"checking" | "signed-out" | "signed-in" | "error">("checking");
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -142,7 +144,24 @@ export default function App() {
   function showToast(msg: string) {
     setToast(msg);
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 4200);
+    toastTimer.current = window.setTimeout(() => setToast(null), 5200);
+  }
+
+  function requestConfirmation(options: { title: string; message: string; confirmLabel: string; destructive?: boolean; onConfirm: () => void | Promise<void> }) {
+    setConfirmation(options);
+  }
+
+  async function runConfirmation() {
+    if (!confirmation || confirmationBusy) return;
+    setConfirmationBusy(true);
+    try {
+      await confirmation.onConfirm();
+      setConfirmation(null);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "That action could not be completed. Please try again.");
+    } finally {
+      setConfirmationBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -280,7 +299,8 @@ export default function App() {
     })();
   }, [authStatus]);
 
-  async function persistPrefs(next: Prefs) {
+  async function persistPrefs(next: Prefs): Promise<boolean> {
+    const previous = prefs;
     setPrefs(next);
     try {
       if (prefsRecordId) {
@@ -289,35 +309,46 @@ export default function App() {
         const rec = await api("records.create", { collection: "preferences", value: { ...next }, idempotency_key: `prefs-${Date.now()}` });
         if (rec?.id) setPrefsRecordId(rec.id);
       }
-    } catch { /* keep local state for this session */ }
-  }
-
-  async function toggleSave(job: Job) {
-    if (saved[job.id]) {
-      const recordId = saved[job.id];
-      setSaved((s) => { const n = { ...s }; delete n[job.id]; return n; });
-      showToast(`Removed ${job.title} from saved jobs`);
-      if (recordId !== "local") { try { await api("records.delete", { collection: "saved_jobs", id: recordId }); } catch { /* local only */ } }
-    } else {
-      setSaved((s) => ({ ...s, [job.id]: "local" }));
-      showToast(`Saved ${job.title} at ${job.company}`);
-      try {
-        const rec = await api("records.create", { collection: "saved_jobs", value: { jobId: job.id, job }, idempotency_key: `saved-${job.id}-${Date.now()}` });
-        if (rec?.id) setSaved((s) => ({ ...s, [job.id]: rec.id }));
-      } catch { /* local only */ }
+      return true;
+    } catch (error) {
+      setPrefs(previous);
+      showToast(error instanceof Error ? `Could not save changes: ${error.message}` : "Could not save changes. Please try again.");
+      return false;
     }
   }
 
-  function toggleBell(job: Job) {
-    const on = prefs.bellIds.includes(job.id);
-    persistPrefs({ ...prefs, bellIds: on ? prefs.bellIds.filter((x) => x !== job.id) : [...prefs.bellIds, job.id] });
-    showToast(on ? `Alerts off for ${job.title}` : `You will be notified about similar roles to ${job.title}`);
+  async function toggleSave(job: Job) {
+    const recordId = saved[job.id];
+    if (recordId) {
+      try {
+        if (recordId !== "local") await api("records.delete", { collection: "saved_jobs", id: recordId });
+        setSaved((current) => { const next = { ...current }; delete next[job.id]; return next; });
+        showToast(`Removed ${job.title} from saved jobs`);
+      } catch (error) {
+        showToast(error instanceof Error ? `Could not remove saved job: ${error.message}` : "Could not remove saved job. Please try again.");
+      }
+      return;
+    }
+    try {
+      const rec = await api("records.create", { collection: "saved_jobs", value: { jobId: job.id, job }, idempotency_key: `saved-${job.id}-${Date.now()}` });
+      setSaved((current) => ({ ...current, [job.id]: rec?.id ?? "local" }));
+      showToast(`Saved ${job.title} at ${job.company}`);
+    } catch (error) {
+      setSaved((current) => ({ ...current, [job.id]: "local" }));
+      showToast(error instanceof Error ? `Saved for this session only: ${error.message}` : "Saved for this session only; sync failed.");
+    }
   }
 
-  function apply(job: Job) {
+  async function toggleBell(job: Job) {
+    const on = prefs.bellIds.includes(job.id);
+    const ok = await persistPrefs({ ...prefs, bellIds: on ? prefs.bellIds.filter((x) => x !== job.id) : [...prefs.bellIds, job.id] });
+    if (ok) showToast(on ? `Alerts off for ${job.title}` : `You will be notified about similar roles to ${job.title}`);
+  }
+
+  async function apply(job: Job) {
     if (prefs.appliedIds.includes(job.id)) { showToast(`Already applied to ${job.title}`); return; }
-    persistPrefs({ ...prefs, appliedIds: [...prefs.appliedIds, job.id] });
-    showToast(`Application started for ${job.title} via ${job.platform}`);
+    const ok = await persistPrefs({ ...prefs, appliedIds: [...prefs.appliedIds, job.id] });
+    if (ok) showToast(`Marked as applied: ${job.title} via ${job.platform}`);
   }
 
   function simulate() {
@@ -372,23 +403,25 @@ export default function App() {
 
   async function toggleAlertPause(a: AlertItem) {
     const next = { ...a, paused: !a.paused };
-    setAlerts((prev) => prev.map((x) => (x.id === a.id ? next : x)));
-    showToast(next.paused ? `Paused alert "${a.keyword}"` : `Resumed alert "${a.keyword}"`);
-    if (a.recordId) {
-      try { await api("records.replace", { collection: "alerts", id: a.recordId, value: { keyword: a.keyword, category: a.category, platform: a.platform, frequency: a.frequency, paused: next.paused } }); } catch { /* local only */ }
+    try {
+      if (a.recordId) await api("records.replace", { collection: "alerts", id: a.recordId, value: { keyword: a.keyword, category: a.category, platform: a.platform, frequency: a.frequency, paused: next.paused } });
+      setAlerts((prev) => prev.map((x) => (x.id === a.id ? next : x)));
+      showToast(next.paused ? `Paused alert "${a.keyword}"` : `Resumed alert "${a.keyword}"`);
+    } catch (error) {
+      showToast(error instanceof Error ? `Could not update alert: ${error.message}` : "Could not update alert. Please try again.");
     }
   }
 
   async function deleteAlert(a: AlertItem) {
+    if (a.recordId) await api("records.delete", { collection: "alerts", id: a.recordId });
     setAlerts((prev) => prev.filter((x) => x.id !== a.id));
     showToast(`Deleted alert "${a.keyword}"`);
-    if (a.recordId) { try { await api("records.delete", { collection: "alerts", id: a.recordId }); } catch { /* local only */ } }
   }
 
-  function togglePlatform(name: string) {
+  async function togglePlatform(name: string) {
     const off = prefs.platformsOff.includes(name);
-    persistPrefs({ ...prefs, platformsOff: off ? prefs.platformsOff.filter((x) => x !== name) : [...prefs.platformsOff, name] });
-    showToast(off ? `${name} reconnected` : `${name} disconnected. Its jobs are hidden.`);
+    const ok = await persistPrefs({ ...prefs, platformsOff: off ? prefs.platformsOff.filter((x) => x !== name) : [...prefs.platformsOff, name] });
+    if (ok) showToast(off ? `${name} reconnected` : `${name} disconnected. Its jobs are hidden.`);
   }
 
   const unread = notifs.filter((n) => !prefs.readIds.includes(n.id)).length;
