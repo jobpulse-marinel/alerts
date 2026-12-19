@@ -510,7 +510,7 @@ export default function App() {
               <button type="button" onClick={() => apply(job)} className={`rounded-full px-4 py-2 text-sm font-semibold transition ${applied ? "bg-[var(--green-soft)] text-[var(--green)]" : "bg-[var(--ink)] text-white hover:bg-[var(--accent)]"}`}>
                 {applied ? "Applied" : "Apply"}
               </button>
-              <button type="button" onClick={() => toggleSave(job)} aria-pressed={isSaved} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition ${isSaved ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "text-[var(--ink)] ring-[var(--line)] hover:ring-[var(--accent)]"}`}>
+              <button type="button" onClick={() => isSaved ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${job.title}” at ${job.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: () => toggleSave(job) }) : void toggleSave(job)} aria-pressed={isSaved} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition ${isSaved ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "text-[var(--ink)] ring-[var(--line)] hover:ring-[var(--accent)]"}`}>
                 <Bookmark size={15} fill={isSaved ? "currentColor" : "none"} />{isSaved ? "Saved" : "Save"}
               </button>
               <button type="button" onClick={() => toggleBell(job)} aria-pressed={bellOn} aria-label={`Job alerts for ${job.title}`} className={`inline-flex h-9 w-9 items-center justify-center rounded-full ring-1 transition ${bellOn ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "text-[var(--muted)] ring-[var(--line)] hover:text-[var(--accent)]"}`}>
@@ -840,7 +840,7 @@ export default function App() {
                     </div>
                     <button type="button" onClick={() => { setSearch(a.keyword); setView("dashboard"); }} className="rounded-full bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold ring-1 ring-[var(--line)]">View matches</button>
                     <button type="button" onClick={() => toggleAlertPause(a)} className="rounded-full bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold ring-1 ring-[var(--line)]">{a.paused ? "Resume" : "Pause"}</button>
-                    <button type="button" onClick={() => deleteAlert(a)} aria-label={`Delete alert ${a.keyword}`} className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] ring-1 ring-[var(--line)] transition hover:text-red-600"><Trash2 size={16} /></button>
+                    <button type="button" onClick={() => requestConfirmation({ title: "Delete this alert?", message: `“${a.keyword}” will be permanently removed. This action cannot be undone.`, confirmLabel: "Delete alert", destructive: true, onConfirm: () => deleteAlert(a) })} aria-label={`Delete alert ${a.keyword}`} className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] ring-1 ring-[var(--line)] transition hover:text-red-600"><Trash2 size={16} /></button>
                   </article>
                 ))}
               </section>
@@ -863,7 +863,7 @@ export default function App() {
                           <span className={`h-2 w-2 rounded-full ${off ? "bg-[var(--faint)]" : "bg-[var(--green)]"}`} />{off ? "Disconnected" : "Connected"}
                         </p>
                       </div>
-                      <button type="button" role="switch" aria-checked={!off} aria-label={`Toggle ${p}`} onClick={() => togglePlatform(p)} className={`relative h-8 w-[52px] shrink-0 rounded-full transition ${off ? "bg-[var(--line)]" : "bg-[var(--green)]"}`}>
+                      <button type="button" role="switch" aria-checked={!off} aria-label={`Toggle ${p}`} onClick={() => off ? void togglePlatform(p) : requestConfirmation({ title: `Disconnect ${p}?`, message: `Jobs from ${p} will be hidden from your feed until you reconnect this source.`, confirmLabel: "Disconnect source", destructive: true, onConfirm: () => togglePlatform(p) })} className={`relative h-8 w-[52px] shrink-0 rounded-full transition ${off ? "bg-[var(--line)]" : "bg-[var(--green)]"}`}>
                         <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${off ? "left-1" : "left-[24px]"}`} />
                       </button>
                     </div>
@@ -917,7 +917,7 @@ export default function App() {
                   <p className="font-semibold">Admin session</p>
                   <p className="mt-1 text-sm text-[var(--muted)]">Sign out of this browser session.</p>
                 </div>
-                <button type="button" onClick={signOut} className="inline-flex items-center gap-2 rounded-full bg-[var(--bg)] px-4 py-2.5 text-sm font-semibold ring-1 ring-[var(--line)] transition hover:text-[var(--accent)]">
+                <button type="button" onClick={() => requestConfirmation({ title: "Sign out of JobPulse?", message: "You will need to sign in again to access the admin dashboard on this browser.", confirmLabel: "Sign out", destructive: true, onConfirm: signOut })} className="inline-flex items-center gap-2 rounded-full bg-[var(--bg)] px-4 py-2.5 text-sm font-semibold ring-1 ring-[var(--line)] transition hover:text-[var(--accent)]">
                   <LogOut size={16} />Sign out
                 </button>
               </div>
@@ -1020,7 +1020,7 @@ export default function App() {
                 <button type="button" onClick={() => apply(selected)} className={`rounded-full px-5 py-3 text-[15px] font-semibold transition ${prefs.appliedIds.includes(selected.id) ? "bg-[var(--green-soft)] text-[var(--green)]" : "bg-[var(--ink)] text-white hover:bg-[var(--accent)]"}`}>
                   {prefs.appliedIds.includes(selected.id) ? "Applied" : `Apply via ${selected.platform}`}
                 </button>
-                <button type="button" onClick={() => toggleSave(selected)} className={`inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-[15px] font-semibold ring-1 transition ${saved[selected.id] ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "ring-[var(--line)]"}`}>
+                <button type="button" onClick={() => saved[selected.id] ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${selected.title}” at ${selected.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: () => toggleSave(selected) }) : void toggleSave(selected)} className={`inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-[15px] font-semibold ring-1 transition ${saved[selected.id] ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "ring-[var(--line)]"}`}>
                   <Bookmark size={16} fill={saved[selected.id] ? "currentColor" : "none"} />{saved[selected.id] ? "Saved" : "Save job"}
                 </button>
                 <button type="button" onClick={() => toggleBell(selected)} className={`inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-[15px] font-semibold ring-1 transition ${prefs.bellIds.includes(selected.id) ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "ring-[var(--line)]"}`}>
@@ -1029,6 +1029,48 @@ export default function App() {
               </div>
             </section>
           </div>
+        </div>
+      )}
+
+      {/* Action confirmation */}
+      {confirmation && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 px-4 py-6 backdrop-blur-sm" role="presentation">
+          <section
+            className="rise w-full max-w-[420px] rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-2xl sm:p-6"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirmation-title"
+            aria-describedby="confirmation-message"
+          >
+            <div className="flex items-start gap-3">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${confirmation.destructive ? "bg-red-50 text-red-700" : "bg-[var(--accent-soft)] text-[var(--accent)]"}`}>
+                {confirmation.destructive ? <Trash2 size={18} /> : <Check size={18} />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 id="confirmation-title" className="text-[17px] font-semibold tracking-tight">{confirmation.title}</h2>
+                <p id="confirmation-message" className="mt-1.5 text-sm leading-6 text-[var(--muted)] [overflow-wrap:anywhere]">{confirmation.message}</p>
+              </div>
+            </div>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={confirmationBusy}
+                onClick={() => setConfirmation(null)}
+                className="rounded-full bg-[var(--bg)] px-4 py-2.5 text-sm font-semibold ring-1 ring-[var(--line)] transition hover:bg-[var(--surface-2)] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={confirmationBusy}
+                onClick={runConfirmation}
+                className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-wait disabled:opacity-60 ${confirmation.destructive ? "bg-red-700 hover:bg-red-800" : "bg-[var(--ink)] hover:opacity-90"}`}
+              >
+                {confirmationBusy && <RefreshCw size={14} className="animate-spin" />}
+                {confirmationBusy ? "Working..." : confirmation.confirmLabel}
+              </button>
+            </div>
+          </section>
         </div>
       )}
 
