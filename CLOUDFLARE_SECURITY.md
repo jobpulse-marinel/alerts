@@ -46,7 +46,7 @@ The authenticated same-origin endpoint `GET /api/jobs` fetches and normalizes pu
 
 The API validates that every source URL is HTTPS and belongs to the expected provider host before returning it to the frontend. It deduplicates listings by employer and title, normalizes categories, types, dates, tags, and salary fields, and continues to return available providers if one feed is temporarily unavailable.
 
-Feed responses are cached in `JOBS_CACHE_KV` for 15 minutes. The dashboard refreshes automatically every 15 minutes while Live Feed is enabled; manual refresh is available. The public job-feed endpoint requires a valid JobPulse admin session. Source listings remain on their original platforms: JobPulse does not submit applications or claim that opening a listing means an application was submitted.
+Feed responses are cached in `JOBS_CACHE_KV` for 15 minutes. The dashboard refreshes automatically every 15 minutes while Live Feed is enabled. Manual refresh bypasses the normal cache only when the previous fetch is at least 60 seconds old; if all providers fail, the API serves the last cached feed when available. The public job-feed endpoint requires a valid JobPulse admin session. Source listings remain on their original platforms: JobPulse does not submit applications or claim that opening a listing means an application was submitted.
 
 ### External job-board discovery
 
