@@ -45,14 +45,26 @@ function plainText(value: unknown, max = 900) {
 function classify(value: string) {
   const text = value.toLowerCase();
   if (/customer support|customer service|call center|help desk|technical support|client success/.test(text)) return "Customer Support";
+  if (/affiliate marketing|affiliate manager|affiliate partnerships|publisher manager/.test(text)) return "Affiliate Marketing";
+  if (/email marketing|klaviyo|mailchimp|lifecycle marketing|email campaign/.test(text)) return "Email Marketing";
+  if (/search engine optimization|\bseo\b/.test(text)) return "SEO";
+  if (/social media|community manager|social content/.test(text)) return "Social Media";
+  if (/paid ads|ppc|google ads|meta ads|paid search|performance marketing/.test(text)) return "Paid Ads / PPC";
+  if (/content marketing|content strategist|content manager/.test(text)) return "Content Marketing";
+  if (/crm|marketing automation|hubspot|salesforce marketing|marketo/.test(text)) return "CRM / Automation";
+  if (/influencer|creator partnerships|creator marketing/.test(text)) return "Influencer Marketing";
+  if (/marketing|growth|brand manager|digital campaign/.test(text)) return "Digital Marketing";
   if (/sales|account executive|business development|lead generation/.test(text)) return "Sales";
-  if (/software|developer|engineer|programming|devops|cloud|it support|systems administrator|data engineer/.test(text)) return "Technology";
+  if (/data analyst|data scientist|business intelligence|analytics engineer|bi analyst/.test(text)) return "Data & Analytics";
+  if (/software|developer|engineer|programming|devops|cloud|it support|systems administrator/.test(text)) return "Technology";
   if (/design|ux|ui|graphic|product designer/.test(text)) return "Design";
   if (/finance|accounting|bookkeep|payroll|audit/.test(text)) return "Finance";
   if (/human resources|recruit|talent acquisition|hr /.test(text)) return "Human Resources";
   if (/virtual assistant|administrative|data entry|back office|operations|project manager/.test(text)) return "Administration & Operations";
-  if (/marketing|seo|social media|content|affiliate|email campaign|growth/.test(text)) return "Digital Marketing";
   if (/writing|editor|copywriter|journalist/.test(text)) return "Writing";
+  if (/legal|attorney|lawyer|paralegal|compliance officer/.test(text)) return "Legal";
+  if (/education|teacher|tutor|instructional designer|academic/.test(text)) return "Education";
+  if (/healthcare|nurse|medical|clinical|pharmacy/.test(text)) return "Healthcare";
   return "Other";
 }
 
