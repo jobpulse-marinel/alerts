@@ -383,12 +383,6 @@ export default function App() {
     if (ok) showToast(on ? `Alerts off for ${job.title}` : `You will be notified about similar roles to ${job.title}`);
   }
 
-  async function apply(job: Job) {
-    if (prefs.appliedIds.includes(job.id)) { showToast(`Already applied to ${job.title}`); return; }
-    const ok = await persistPrefs({ ...prefs, appliedIds: [...prefs.appliedIds, job.id] });
-    if (ok) showToast(`Marked as applied: ${job.title} via ${job.platform}`);
-  }
-
   function apply(job: Job) {
     let target: URL;
     try { target = new URL(job.applyUrl); } catch { showToast("The original application link is unavailable."); return; }
