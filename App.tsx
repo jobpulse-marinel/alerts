@@ -10,61 +10,38 @@ type Job = {
   id: string; title: string; company: string; platform: string; location: string;
   remote: boolean; type: string; salary: string; salarySort: number; postedMins: number;
   match: number; tags: string[]; desc: string; category: string;
+  applyUrl: string; sourceUrl: string; postedAt: string | null;
 };
 type AlertItem = { id: string; recordId?: string; keyword: string; category: string; platform: string; frequency: string; paused: boolean };
 type Notif = { id: string; jobId: string; title: string; company: string; platform: string; when: string };
 type Prefs = { platformsOff: string[]; bellIds: string[]; readIds: string[]; appliedIds: string[]; push: boolean; digest: boolean; minMatch: number; aboveOnly: boolean };
 type View = "dashboard" | "live" | "saved" | "alerts" | "platforms" | "settings";
 
-const CATEGORIES = ["All", "Digital Marketing", "Affiliate Marketing", "Email Marketing", "SEO", "Social Media", "Paid Ads / PPC", "Content Marketing", "CRM / Automation", "Influencer Marketing", "Remote"];
-const PLATFORMS = ["LinkedIn", "Indeed", "Remote OK", "We Work Remotely", "Upwork", "Glassdoor", "Wellfound", "JobStreet"];
-const TYPES = ["All types", "Full-time", "Part-time", "Contract", "Freelance"];
+const CATEGORIES = ["All", "Technology", "Customer Support", "Digital Marketing", "Sales", "Administration & Operations", "Human Resources", "Finance", "Design", "Writing", "Other", "Remote"];
+const PLATFORMS = ["Remote OK", "Jobicy", "We Work Remotely"];
+const TYPES = ["All types", "Full-time", "Part-time", "Contract", "Freelance", "Internship"];
 const PLATFORM_META: Record<string, { color: string; soft: string; fetched: number }> = {
-  "LinkedIn": { color: "#0a66c2", soft: "#e8f2fb", fetched: 1284 },
-  "Indeed": { color: "#2557a7", soft: "#e9eff9", fetched: 976 },
-  "Remote OK": { color: "#d94f30", soft: "#fdeee9", fetched: 431 },
-  "We Work Remotely": { color: "#1d1d1f", soft: "#eeeeef", fetched: 358 },
-  "Upwork": { color: "#14a800", soft: "#e9f7e4", fetched: 692 },
-  "Glassdoor": { color: "#0caa41", soft: "#e6f6ec", fetched: 517 },
-  "Wellfound": { color: "#7c3aed", soft: "#f1eafd", fetched: 264 },
-  "JobStreet": { color: "#e60278", soft: "#fde8f3", fetched: 389 },
+  "Remote OK": { color: "#d94f30", soft: "#fdeee9", fetched: 0 },
+  "Jobicy": { color: "#5c63d8", soft: "#eeefff", fetched: 0 },
+  "We Work Remotely": { color: "#1d1d1f", soft: "#eeeeef", fetched: 0 },
 };
-
-const INITIAL_JOBS: Job[] = [
-  { id: "j1", title: "Affiliate Manager", company: "Northbeam Media", platform: "LinkedIn", location: "Remote, US", remote: true, type: "Full-time", salary: "$75k - $98k / yr", salarySort: 98, postedMins: 12, match: 96, tags: ["Affiliate Networks", "Partner Outreach", "Impact.com", "Revenue Share"], desc: "Own the affiliate program end to end, recruit publishers, negotiate commission tiers and grow partner revenue month over month.", category: "Affiliate Marketing" },
-  { id: "j2", title: "Email Marketing Specialist", company: "Lumen Skincare", platform: "Remote OK", location: "Remote, Worldwide", remote: true, type: "Full-time", salary: "$62k - $84k / yr", salarySort: 84, postedMins: 26, match: 94, tags: ["Klaviyo", "Flows", "A/B Testing", "Copywriting"], desc: "Build campaigns and automated flows for a fast growing DTC brand, from welcome series to winback, with weekly testing.", category: "Email Marketing" },
-  { id: "j3", title: "Klaviyo Specialist", company: "Cartwell Studio", platform: "Upwork", location: "Remote", remote: true, type: "Freelance", salary: "$45 - $70 / hr", salarySort: 145, postedMins: 41, match: 92, tags: ["Klaviyo", "Shopify", "SMS", "Segmentation"], desc: "Agency role managing Klaviyo accounts for six Shopify brands. Audits, flow builds, campaign calendars and reporting.", category: "Email Marketing" },
-  { id: "j4", title: "Performance Marketer", company: "Finch Financial", platform: "Wellfound", location: "Remote, US and Canada", remote: true, type: "Full-time", salary: "$95k - $130k / yr", salarySort: 130, postedMins: 58, match: 91, tags: ["Paid Social", "CRO", "Attribution", "Landing Pages"], desc: "Lead paid acquisition across Meta and Google with a seven figure monthly budget and a small creative testing team.", category: "Paid Ads / PPC" },
-  { id: "j5", title: "Meta Ads Specialist", company: "Atlas Fitness Co", platform: "Indeed", location: "Austin, TX (Hybrid)", remote: false, type: "Full-time", salary: "$68k - $90k / yr", salarySort: 90, postedMins: 84, match: 89, tags: ["Meta Ads", "Creative Testing", "Retargeting", "ROAS"], desc: "Run prospecting and retargeting for subscription fitness products. You will brief creators and iterate on winning hooks fast.", category: "Paid Ads / PPC" },
-  { id: "j6", title: "SEO Specialist", company: "Harbor Legal Group", platform: "Glassdoor", location: "Chicago, IL (Hybrid)", remote: false, type: "Full-time", salary: "$65k - $88k / yr", salarySort: 88, postedMins: 130, match: 87, tags: ["Technical SEO", "Ahrefs", "Local SEO", "Content Briefs"], desc: "Own organic growth for a multi location services brand, including technical fixes, local listings and content strategy.", category: "SEO" },
-  { id: "j7", title: "Social Media Manager", company: "Petal and Post", platform: "LinkedIn", location: "Remote, UK", remote: true, type: "Full-time", salary: "$55k - $72k / yr", salarySort: 72, postedMins: 175, match: 88, tags: ["TikTok", "Instagram", "Short Form Video", "Community"], desc: "Plan and publish daily short form content, manage community replies and turn trends into product stories.", category: "Social Media" },
-  { id: "j8", title: "CRM Automation Specialist", company: "Loopwork SaaS", platform: "We Work Remotely", location: "Remote, Americas", remote: true, type: "Contract", salary: "$70k - $95k / yr", salarySort: 95, postedMins: 230, match: 93, tags: ["HubSpot", "Lifecycle", "Workflows", "Lead Scoring"], desc: "Design lifecycle journeys in HubSpot, clean up pipelines and connect product events to marketing automation.", category: "CRM / Automation" },
-  { id: "j9", title: "Mailchimp Specialist", company: "Fernwood Hotels", platform: "JobStreet", location: "Kuala Lumpur (Hybrid)", remote: false, type: "Part-time", salary: "$30 - $42 / hr", salarySort: 87, postedMins: 305, match: 82, tags: ["Mailchimp", "Newsletters", "Templates", "List Hygiene"], desc: "Two to three days a week owning guest newsletters, seasonal offers and automated pre arrival emails.", category: "Email Marketing" },
-  { id: "j10", title: "Google Ads Specialist", company: "Brightpath Education", platform: "Indeed", location: "Remote, US", remote: true, type: "Full-time", salary: "$72k - $96k / yr", salarySort: 96, postedMins: 380, match: 90, tags: ["Google Ads", "Search", "YouTube Ads", "GA4"], desc: "Manage search and YouTube campaigns for online courses, with clear cost per enrollment targets and weekly experiments.", category: "Paid Ads / PPC" },
-  { id: "j11", title: "Growth Marketer", company: "Nomad Travel App", platform: "Wellfound", location: "Remote, Worldwide", remote: true, type: "Full-time", salary: "$90k - $125k / yr", salarySort: 125, postedMins: 460, match: 95, tags: ["Growth Experiments", "Referrals", "Analytics", "Onboarding"], desc: "First growth hire. Run experiments across acquisition, activation and referral for a consumer travel product.", category: "Digital Marketing" },
-  { id: "j12", title: "Content Strategist", company: "Fieldnote Software", platform: "Remote OK", location: "Remote, EU", remote: true, type: "Contract", salary: "$58k - $78k / yr", salarySort: 78, postedMins: 540, match: 85, tags: ["Content Strategy", "SEO Writing", "Editorial Calendar", "B2B"], desc: "Build a content engine for B2B SaaS, from keyword research to briefs, editing and distribution.", category: "Content Marketing" },
-  { id: "j13", title: "Influencer Outreach Coordinator", company: "Glowhaus Beauty", platform: "Upwork", location: "Remote", remote: true, type: "Freelance", salary: "$28 - $40 / hr", salarySort: 83, postedMins: 660, match: 84, tags: ["Influencer Outreach", "UGC", "TikTok Shop", "Negotiation"], desc: "Source and brief micro influencers, manage product seeding and track content performance for beauty launches.", category: "Influencer Marketing" },
-  { id: "j14", title: "E-commerce Marketing Manager", company: "Kindred Home Goods", platform: "LinkedIn", location: "Denver, CO (Hybrid)", remote: false, type: "Full-time", salary: "$88k - $115k / yr", salarySort: 115, postedMins: 790, match: 91, tags: ["Shopify", "Email and SMS", "Paid Social", "Merchandising"], desc: "Lead the full marketing calendar for a home goods store, coordinating launches across email, ads and social.", category: "Digital Marketing" },
-  { id: "j15", title: "Affiliate Marketing Executive", company: "Summit Outdoors", platform: "Glassdoor", location: "Remote, US", remote: true, type: "Full-time", salary: "$58k - $76k / yr", salarySort: 76, postedMins: 920, match: 86, tags: ["ShareASale", "Publisher Recruitment", "Promotions"], desc: "Support a growing outdoor retail affiliate program, onboard publishers and plan seasonal promotion calendars.", category: "Affiliate Marketing" },
-  { id: "j16", title: "Digital Marketing Executive", company: "Marina Dental Group", platform: "JobStreet", location: "Singapore", remote: false, type: "Full-time", salary: "$48k - $65k / yr", salarySort: 65, postedMins: 1080, match: 80, tags: ["Google Business", "Meta Ads", "WhatsApp Marketing"], desc: "All round digital role for a clinic group: local ads, reviews, landing pages and appointment campaigns.", category: "Digital Marketing" },
-  { id: "j17", title: "Lifecycle Marketing Manager", company: "Pawprint Pet Co", platform: "We Work Remotely", location: "Remote, US", remote: true, type: "Full-time", salary: "$92k - $120k / yr", salarySort: 120, postedMins: 1290, match: 94, tags: ["Braze", "Retention", "Push and In-App", "Experimentation"], desc: "Own retention across email, push and in app messages for a subscription pet brand with 400k active customers.", category: "CRM / Automation" },
-  { id: "j18", title: "SEO Content Writer", company: "Trailhead Finance Blog", platform: "Remote OK", location: "Remote, Worldwide", remote: true, type: "Freelance", salary: "$35 - $55 / hr", salarySort: 114, postedMins: 1500, match: 81, tags: ["SEO Writing", "Finance", "Surfer SEO", "Internal Linking"], desc: "Write and refresh personal finance guides that rank, working from detailed briefs with an editor.", category: "Content Marketing" },
-  { id: "j19", title: "Paid Social Manager", company: "Velvetine Fashion", platform: "LinkedIn", location: "New York, NY (Hybrid)", remote: false, type: "Full-time", salary: "$85k - $110k / yr", salarySort: 110, postedMins: 1740, match: 88, tags: ["TikTok Ads", "Meta Ads", "Creative Strategy", "Fashion"], desc: "Scale paid social for a fashion label, partnering with creators on thumb stopping video ads.", category: "Social Media" },
-  { id: "j20", title: "Marketing Automation Consultant", company: "Clearline Agency", platform: "Upwork", location: "Remote", remote: true, type: "Contract", salary: "$60 - $85 / hr", salarySort: 176, postedMins: 1980, match: 90, tags: ["Marketo", "Salesforce", "Lead Nurture", "Attribution"], desc: "Client facing consultant building nurture programs and reporting for B2B technology accounts.", category: "CRM / Automation" },
-  { id: "j21", title: "Influencer Marketing Manager", company: "Solstice Drinks", platform: "Indeed", location: "Los Angeles, CA (Hybrid)", remote: false, type: "Full-time", salary: "$78k - $102k / yr", salarySort: 102, postedMins: 2340, match: 83, tags: ["Creator Partnerships", "Campaign Management", "Events"], desc: "Run creator campaigns for a beverage brand, from contracting and briefs to launch day coordination.", category: "Influencer Marketing" },
-  { id: "j22", title: "Technical SEO Lead", company: "Comparely", platform: "Glassdoor", location: "Remote, EU", remote: true, type: "Full-time", salary: "$98k - $135k / yr", salarySort: 135, postedMins: 2700, match: 89, tags: ["Technical SEO", "Log File Analysis", "Programmatic SEO"], desc: "Lead technical SEO for a comparison site with millions of indexed pages and a small engineering pod.", category: "SEO" },
+const EXTERNAL_JOB_BOARDS = [
+  { name: "LinkedIn", url: (q: string) => `https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(q)}` },
+  { name: "Indeed", url: (q: string) => `https://www.indeed.com/jobs?q=${encodeURIComponent(q)}` },
+  { name: "JobStreet Philippines", url: (q: string) => `https://ph.jobstreet.com/jobs?keywords=${encodeURIComponent(q)}` },
+  { name: "Glassdoor", url: (q: string) => `https://www.glassdoor.com/Job/jobs.htm?sc.keyword=${encodeURIComponent(q)}` },
+  { name: "Wellfound", url: (q: string) => `https://wellfound.com/jobs${q ? `?query=${encodeURIComponent(q)}` : ""}` },
+  { name: "Upwork", url: (q: string) => `https://www.upwork.com/nx/search/jobs/?q=${encodeURIComponent(q)}` },
+  { name: "OnlineJobs.ph", url: (q: string) => `https://www.onlinejobs.ph/jobseekers/jobsearch?jobkeyword=${encodeURIComponent(q)}` },
+  { name: "Kalibrr", url: (_q: string) => "https://www.kalibrr.com/" },
+  { name: "Bossjob Philippines", url: (q: string) => `https://bossjob.ph/en-us/jobs-hiring?keyword=${encodeURIComponent(q)}` },
+  { name: "Google Jobs", url: (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q + " jobs")}` },
+  { name: "Remote OK", url: (q: string) => `https://remoteok.com/remote-${encodeURIComponent(q.toLowerCase().replace(/\s+/g, "-"))}-jobs` },
+  { name: "Jobicy", url: (q: string) => `https://jobicy.com/jobs?search=${encodeURIComponent(q)}` },
+  { name: "We Work Remotely", url: (_q: string) => "https://weworkremotely.com/remote-jobs" },
 ];
 
-const SIM_POOL: Omit<Job, "id" | "postedMins">[] = [
-  { title: "Email and SMS Marketing Manager", company: "Aurora Apparel", platform: "LinkedIn", location: "Remote, US", remote: true, type: "Full-time", salary: "$80k - $105k / yr", salarySort: 105, match: 95, tags: ["Klaviyo", "Attentive", "DTC", "Retention"], desc: "Own email and SMS revenue for an apparel brand, leading a designer and a copywriter.", category: "Email Marketing" },
-  { title: "Affiliate Partnerships Manager", company: "Voyage Deals", platform: "Remote OK", location: "Remote, Worldwide", remote: true, type: "Full-time", salary: "$70k - $92k / yr", salarySort: 92, match: 93, tags: ["Affiliate", "Travel", "Partner Deals"], desc: "Grow travel affiliate partnerships with publishers, creators and loyalty platforms.", category: "Affiliate Marketing" },
-  { title: "TikTok Ads Specialist", company: "Bloom Cosmetics", platform: "Upwork", location: "Remote", remote: true, type: "Freelance", salary: "$40 - $60 / hr", salarySort: 124, match: 90, tags: ["TikTok Ads", "Spark Ads", "UGC"], desc: "Scale winning UGC with Spark Ads and test new hooks every week for a beauty brand.", category: "Paid Ads / PPC" },
-  { title: "HubSpot Marketing Specialist", company: "Northloop B2B", platform: "We Work Remotely", location: "Remote, Americas", remote: true, type: "Contract", salary: "$65k - $88k / yr", salarySort: 88, match: 88, tags: ["HubSpot", "Workflows", "Reporting"], desc: "Build campaigns and dashboards in HubSpot for a portfolio of B2B clients.", category: "CRM / Automation" },
-  { title: "Social Media and Community Lead", company: "Trail Mix Snacks", platform: "Wellfound", location: "Remote, US", remote: true, type: "Full-time", salary: "$66k - $86k / yr", salarySort: 86, match: 87, tags: ["Instagram", "TikTok", "Community"], desc: "Be the voice of a snack brand across social, with a budget for creator collabs.", category: "Social Media" },
-  { title: "SEO Manager, E-commerce", company: "Casa Living", platform: "Indeed", location: "Remote, UK", remote: true, type: "Full-time", salary: "$74k - $97k / yr", salarySort: 97, match: 91, tags: ["E-commerce SEO", "Shopify", "Digital PR"], desc: "Lead organic growth for a homeware store across category pages and editorial content.", category: "SEO" },
-  { title: "Growth Marketing Associate", company: "Studyloop", platform: "JobStreet", location: "Remote, APAC", remote: true, type: "Full-time", salary: "$42k - $58k / yr", salarySort: 58, match: 84, tags: ["Paid Ads", "Email", "Analytics"], desc: "Support growth experiments for an education app across ads, email and referrals.", category: "Digital Marketing" },
-  { title: "Content Marketing Manager", company: "Ledgerly", platform: "Glassdoor", location: "Remote, US", remote: true, type: "Full-time", salary: "$82k - $108k / yr", salarySort: 108, match: 89, tags: ["B2B Content", "Webinars", "SEO"], desc: "Own the content calendar for a fintech SaaS, from blog to webinars and case studies.", category: "Content Marketing" },
-];
+const INITIAL_JOBS: Job[] = [];
 
 function postedLabel(mins: number) {
   if (mins < 2) return "Just now";
@@ -117,7 +94,7 @@ const DEFAULT_PREFS: Prefs = { platformsOff: [], bellIds: [], readIds: [], appli
 
 export default function App() {
   const [view, setView] = useState<View>("dashboard");
-  const [jobs, setJobs] = useState<Job[]>(INITIAL_JOBS);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [platformFilter, setPlatformFilter] = useState("All Platforms");
@@ -128,9 +105,7 @@ export default function App() {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [prefsRecordId, setPrefsRecordId] = useState<string | null>(null);
-  const [notifs, setNotifs] = useState<Notif[]>(() =>
-    INITIAL_JOBS.slice(0, 6).map((j) => ({ id: `n-${j.id}`, jobId: j.id, title: j.title, company: j.company, platform: j.platform, when: postedLabel(j.postedMins) }))
-  );
+  const [notifs, setNotifs] = useState<Notif[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [selected, setSelected] = useState<Job | null>(null);
   const [liveOn, setLiveOn] = useState(true);
@@ -148,9 +123,10 @@ export default function App() {
   const [turnstileStatus, setTurnstileStatus] = useState<"loading" | "ready" | "error">("loading");
   const turnstileContainer = useRef<HTMLDivElement | null>(null);
   const turnstileWidgetId = useRef<string | null>(null);
-  const [fetchLog, setFetchLog] = useState<string[]>([`Synced 8 platforms at ${nowTime()}`, "LinkedIn returned 24 new marketing roles", "Remote OK returned 9 new remote roles"]);
-  const [form, setForm] = useState({ keyword: "", category: "Email Marketing", platform: "All Platforms", frequency: "Instant" });
-  const simIndex = useRef(0);
+  const [fetchLog, setFetchLog] = useState<string[]>([]);
+  const [jobsError, setJobsError] = useState("");
+  const [sourceStatus, setSourceStatus] = useState<{ name: string; status: string; count: number }[]>([]);
+  const [form, setForm] = useState({ keyword: "", category: "All", platform: "All Platforms", frequency: "Instant" });
   const toastTimer = useRef<number | undefined>(undefined);
 
   function showToast(msg: string) {
@@ -316,6 +292,42 @@ export default function App() {
     })();
   }, [authStatus]);
 
+  async function loadJobs(force = false) {
+    if (syncing) return;
+    setSyncing(true);
+    setJobsError("");
+    try {
+      const response = await fetch(`/api/jobs${force ? "?refresh=1" : ""}`, {
+        credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" },
+      });
+      const result = await response.json() as { jobs?: Job[]; sources?: { name: string; status: string; count: number }[]; error?: string; updatedAt?: string };
+      if (!response.ok) throw new Error(result.error || `Job feed request failed (HTTP ${response.status})`);
+      const liveJobs = Array.isArray(result.jobs) ? result.jobs.filter((job) =>
+        typeof job.applyUrl === "string" && typeof job.sourceUrl === "string"
+        && /^https:\/\//i.test(job.applyUrl) && /^https:\/\//i.test(job.sourceUrl)
+      ) : [];
+      setJobs(liveJobs);
+      setSourceStatus(Array.isArray(result.sources) ? result.sources : []);
+      setLastSync(result.updatedAt ? new Date(result.updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : nowTime());
+      setFetchLog((result.sources ?? []).map((source) => `${source.name}: ${source.status === "online" ? `${source.count} live listings` : "temporarily unavailable"}`));
+      if (!liveJobs.length) setJobsError("No live listings were returned. Try refreshing or open one of the job boards below.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not load live jobs.";
+      setJobsError(message);
+      showToast(message);
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  useEffect(() => {
+    if (authStatus !== "signed-in") return;
+    void loadJobs();
+    if (!liveOn) return;
+    const timer = window.setInterval(() => void loadJobs(), 15 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [authStatus, liveOn]);
+
   async function persistPrefs(next: Prefs): Promise<boolean> {
     const previous = prefs;
     setPrefs(next);
@@ -372,38 +384,25 @@ export default function App() {
     if (ok) showToast(`Marked as applied: ${job.title} via ${job.platform}`);
   }
 
-  function simulate() {
-    let tpl = SIM_POOL[simIndex.current % SIM_POOL.length];
-    for (let i = 0; i < SIM_POOL.length; i++) {
-      const cand = SIM_POOL[(simIndex.current + i) % SIM_POOL.length];
-      if (!prefs.platformsOff.includes(cand.platform)) { tpl = cand; simIndex.current += i; break; }
+  function apply(job: Job) {
+    let target: URL;
+    try { target = new URL(job.applyUrl); } catch { showToast("The original application link is unavailable."); return; }
+    const sourceHosts: Record<string, string[]> = {
+      "Remote OK": ["remoteok.com", "www.remoteok.com"],
+      "Jobicy": ["jobicy.com", "www.jobicy.com"],
+      "We Work Remotely": ["weworkremotely.com", "www.weworkremotely.com"],
+    };
+    if (target.protocol !== "https:" || !sourceHosts[job.platform]?.includes(target.hostname)) {
+      showToast("This listing does not have a verified original source link.");
+      return;
     }
-    simIndex.current += 1;
-    const job: Job = { ...tpl, id: `sim-${Date.now()}`, postedMins: 0 };
-    setJobs((prev) => [job, ...prev]);
-    setNotifs((prev) => [{ id: `n-${job.id}`, jobId: job.id, title: job.title, company: job.company, platform: job.platform, when: "Just now" }, ...prev]);
-    setLastSync(nowTime());
-    setFetchLog((prev) => [`${job.platform} returned 1 new role at ${nowTime()}`, ...prev].slice(0, 8));
-    showToast(`New job via ${job.platform} API: ${job.title} at ${job.company}`);
+    window.open(target.toString(), "_blank", "noopener,noreferrer");
+    showToast(`Opened the original ${job.platform} listing. Complete your application on that platform.`);
   }
-  const simulateRef = useRef(simulate);
-  simulateRef.current = simulate;
-
-  useEffect(() => {
-    if (authStatus !== "signed-in" || !liveOn) return;
-    const t = window.setInterval(() => simulateRef.current(), 12000);
-    return () => window.clearInterval(t);
-  }, [authStatus, liveOn]);
 
   function refresh() {
     if (syncing) return;
-    setSyncing(true);
-    window.setTimeout(() => {
-      setSyncing(false);
-      setLastSync(nowTime());
-      setFetchLog((prev) => [`Manual re-sync of ${PLATFORMS.length - prefs.platformsOff.length} platforms at ${nowTime()}`, ...prev].slice(0, 8));
-      showToast("All connected platforms re-synced");
-    }, 950);
+    void loadJobs(true);
   }
 
   async function createAlert() {
@@ -471,7 +470,7 @@ export default function App() {
     { label: "Matching Jobs", value: jobs.filter((j) => j.match >= 85 && !prefs.platformsOff.includes(j.platform)).length },
     { label: "Saved", value: Object.keys(saved).length },
     { label: "Active Alerts", value: alerts.filter((a) => !a.paused).length },
-    { label: "API Sources Online", value: `${PLATFORMS.length - prefs.platformsOff.length} / ${PLATFORMS.length}` },
+    { label: "Live Job Sources", value: `${sourceStatus.filter((x) => x.status === "online" && !prefs.platformsOff.includes(x.name)).length} / ${PLATFORMS.length}` },
   ];
 
   const nav: { id: View; label: string; icon: any; badge?: number }[] = [
@@ -484,8 +483,8 @@ export default function App() {
   ];
 
   const headings: Record<View, { title: string; sub: string }> = {
-    dashboard: { title: "Digital Marketing Jobs", sub: "Live notifications from connected platforms" },
-    live: { title: "Live Feed", sub: "New roles as each platform API returns them" },
+    dashboard: { title: "All Job Opportunities", sub: "Live listings from public job feeds and trusted job boards" },
+    live: { title: "Live Feed", sub: "Recently published roles from connected job sources" },
     saved: { title: "Saved Jobs", sub: "Roles you bookmarked from the feed" },
     alerts: { title: "Alerts", sub: "Get notified when a matching role is posted" },
     platforms: { title: "Platforms / API Sources", sub: "Connected job platforms and sync status" },
@@ -529,8 +528,8 @@ export default function App() {
               ))}
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => apply(job)} className={`rounded-full px-4 py-2 text-sm font-semibold transition ${applied ? "bg-[var(--green-soft)] text-[var(--green)]" : "bg-[var(--ink)] text-white hover:bg-[var(--accent)]"}`}>
-                {applied ? "Applied" : "Apply"}
+              <button type="button" onClick={() => apply(job)} className="rounded-full bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--accent)]">
+                Apply now ↗
               </button>
               <button type="button" onClick={() => isSaved ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${job.title}” at ${job.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: async () => { if (!(await toggleSave(job))) throw new Error("Could not remove the saved job. Please try again."); } }) : void toggleSave(job)} aria-pressed={isSaved} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition ${isSaved ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "text-[var(--ink)] ring-[var(--line)] hover:ring-[var(--accent)]"}`}>
                 <Bookmark size={15} fill={isSaved ? "currentColor" : "none"} />{isSaved ? "Saved" : "Save"}
@@ -767,8 +766,8 @@ export default function App() {
               <p className="mt-1 text-[15px] text-[var(--muted)]">{headings[view].sub} · Synced {lastSync}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => { simulate(); if (view !== "dashboard" && view !== "live") setView("live"); }} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90">
-                <Sparkles size={15} />Simulate Live API Fetch
+              <button type="button" onClick={refresh} disabled={syncing} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60">
+                <RefreshCw size={15} className={syncing ? "animate-spin" : ""} />Refresh live jobs
               </button>
               <button type="button" onClick={() => setLiveOn(!liveOn)} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold ring-1 ring-[var(--line)]">
                 {liveOn ? <Pause size={15} /> : <Play size={15} />}{liveOn ? "Pause live" : "Play live"}
@@ -792,7 +791,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Activity size={18} className="text-emerald-300" />
                     <h2 className="text-[17px] font-semibold">API fetch activity</h2>
-                    <span className="ml-auto text-[13px] text-white/60">{liveOn ? "Checking platforms every 12 seconds" : "Live checking is paused"}</span>
+                    <span className="ml-auto text-[13px] text-white/60">{liveOn ? "Refreshes every 15 minutes" : "Automatic refresh is paused"}</span>
                   </div>
                   <ul className="mt-3 space-y-1.5 text-sm text-white/80">
                     {fetchLog.slice(0, 4).map((line, i) => <li key={`${line}-${i}`} className="[overflow-wrap:anywhere]">{line}</li>)}
@@ -801,7 +800,23 @@ export default function App() {
               )}
 
               <div className="mt-6"><FilterBar /></div>
-              <p className="mb-3 mt-5 text-sm text-[var(--muted)]">Showing {visibleJobs.length} of {jobs.length} fetched roles</p>
+              <section className="mt-5 rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--line)]" aria-label="Search more job boards">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 className="font-semibold tracking-tight">Search more job boards</h2>
+                    <p className="mt-1 text-sm text-[var(--muted)]">Open matching searches on external platforms. These are search links, not connected feeds.</p>
+                  </div>
+                  <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)]">13 destinations</span>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {EXTERNAL_JOB_BOARDS.map((board) => {
+                    const term = search.trim() || (category !== "All" ? category : "remote jobs");
+                    return <a key={board.name} href={board.url(term)} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold ring-1 ring-[var(--line)] transition hover:text-[var(--accent)]">{board.name} ↗</a>;
+                  })}
+                </div>
+              </section>
+              <p className="mb-3 mt-5 text-sm text-[var(--muted)]">Showing {visibleJobs.length} of {jobs.length} verified live listings</p>
+              {jobsError && <p className="mb-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{jobsError}</p>}
               <JobFeed list={visibleJobs} />
             </>
           )}
@@ -1009,6 +1024,7 @@ export default function App() {
                 <div className="min-w-0 flex-1">
                   <h2 className="text-[clamp(22px,4vw,28px)] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]">{selected.title}</h2>
                   <p className="mt-1 text-[15px] text-[var(--muted)] [overflow-wrap:anywhere]">{selected.company} · {selected.location}</p>
+                  <a href={selected.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex text-sm font-semibold text-[var(--accent)]">Original listing on {selected.platform} ↗</a>
                 </div>
                 <button type="button" onClick={() => setSelected(null)} aria-label="Close job details" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg)] ring-1 ring-[var(--line)]"><X size={16} /></button>
               </div>
@@ -1017,10 +1033,10 @@ export default function App() {
                 <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">{selected.type}</span>
                 <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">{selected.salary}</span>
                 <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">Posted {postedLabel(selected.postedMins)}</span>
-                <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">Fetched via API · {selected.platform}</span>
+                <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">Source · {selected.platform}</span>
               </div>
               <h3 className="mt-6 font-semibold">About the role</h3>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--muted)]">{selected.desc} This is a {selected.type.toLowerCase()} {selected.category.toLowerCase()} role based in {selected.location}, posted on {selected.platform}.</p>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--muted)]">{selected.desc}</p>
               <h3 className="mt-5 font-semibold">Responsibilities</h3>
               <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[15px] leading-relaxed text-[var(--muted)]">
                 <li>Plan and run {selected.category.toLowerCase()} activity tied to clear revenue and growth targets</li>
@@ -1039,8 +1055,8 @@ export default function App() {
                 {selected.tags.map((t) => <span key={t} className="rounded-full bg-[var(--bg)] px-3 py-1.5 text-[13px] font-medium ring-1 ring-[var(--line)]">{t}</span>)}
               </div>
               <div className="mt-7 flex flex-wrap gap-2">
-                <button type="button" onClick={() => apply(selected)} className={`rounded-full px-5 py-3 text-[15px] font-semibold transition ${prefs.appliedIds.includes(selected.id) ? "bg-[var(--green-soft)] text-[var(--green)]" : "bg-[var(--ink)] text-white hover:bg-[var(--accent)]"}`}>
-                  {prefs.appliedIds.includes(selected.id) ? "Applied" : `Apply via ${selected.platform}`}
+                <button type="button" onClick={() => apply(selected)} className="rounded-full bg-[var(--ink)] px-5 py-3 text-[15px] font-semibold text-white transition hover:bg-[var(--accent)]">
+                  Apply now on {selected.platform} ↗
                 </button>
                 <button type="button" onClick={() => saved[selected.id] ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${selected.title}” at ${selected.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: async () => { if (!(await toggleSave(selected))) throw new Error("Could not remove the saved job. Please try again."); } }) : void toggleSave(selected)} className={`inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-[15px] font-semibold ring-1 transition ${saved[selected.id] ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "ring-[var(--line)]"}`}>
                   <Bookmark size={16} fill={saved[selected.id] ? "currentColor" : "none"} />{saved[selected.id] ? "Saved" : "Save job"}
