@@ -61,23 +61,24 @@ Cloudflare builds the project when commits reach `main`. Pull requests receive p
 The login is implemented by same-origin Cloudflare Pages Functions. `ADMIN_EMAIL` and `ADMIN_PASSWORD` stored in GitHub Actions are **not** automatically available to a deployed Pages Function. Add them as runtime secrets in Cloudflare:
 
 1. In Cloudflare, open **Workers & Pages** → **jobpulse-alerts** → **Settings** → **Variables and Secrets**.
-2. Under **Production**, select **Add** and create these three entries. Choose **Secret** for each value:
+2. Under **Production**, confirm these four entries exist as **Secret** values. The existing production values are already configured; do not replace them unless rotating credentials.
 
    | Name | Value |
    | --- | --- |
    | `ADMIN_EMAIL` | The admin email address |
    | `ADMIN_PASSWORD` | The admin password |
-   | `SESSION_SECRET` | A new random signing secret; generate one with `openssl rand -base64 32` |
+   | `SESSION_SECRET` | A unique random signing secret (at least 32 characters) |
+   | `TURNSTILE_SECRET_KEY` | The secret for the JobPulse Turnstile widget |
 
 3. Do not paste these values into `VITE_*` variables, source files, or committed `.env` files. Use strong, unique values; `SESSION_SECRET` must be a separate random secret and must not be the admin password.
 4. Save the settings and trigger a new production deployment so the Pages Functions receive the secrets.
 5. Visit the Pages URL, sign in with the configured admin email and password, and confirm the dashboard opens. Use **Settings** → **Sign out** to verify logout.
 
-The app uses an `HttpOnly`, `Secure`, `SameSite=Strict` session cookie signed by `SESSION_SECRET`; the cookie expires after eight hours. Passwords are checked in the Pages Function and the stored password is never embedded in or returned to client-side code.
+The app uses an `HttpOnly`, `Secure`, `SameSite=Strict` `__Host-` session cookie signed by `SESSION_SECRET`; the cookie expires after eight hours and its server-side session record is stored in the `AUTH_KV` binding so logout can revoke it. Login attempts are throttled per hashed IP and admin identifier for 15 minutes after ten failures. Turnstile is verified server-side, including hostname and action. Passwords and secrets are never embedded in the client bundle.
 
 For pull-request previews, either leave authentication secrets unset (the preview login remains unavailable) or create a separate set of non-production credentials and a separate `SESSION_SECRET` under **Preview**. Do not reuse the production password in preview environments.
 
-**Brute-force protection:** Configure a Cloudflare rate-limiting rule for `POST /api/auth/login` in the zone's **Security** → **WAF** → **Rate limiting rules**. A suitable starting threshold is 5 requests per IP per 60 seconds with a 10-minute block. Adjust this to match the available options in your Cloudflare plan.
+**Brute-force protection:** JobPulse uses the `AUTH_KV` Pages Functions binding for application-level login throttling. The current `pages.dev` hostname is not attached to a customer-managed DNS zone, so zone-level WAF rate-limiting rules are not available for this hostname. If a custom domain is added later, add a WAF rate-limit rule for `POST /api/auth/login` as an additional edge layer.
 
 **Access limitation:** This login gates the dashboard UI. Pages still serves its static HTML, JavaScript, and CSS publicly, and a separate records API is not protected by this login. Do not embed private data in frontend code. If all site assets must be private, put the site behind Cloudflare Access; independently require authentication on any API that stores or returns private data.
 
@@ -115,7 +116,7 @@ If you have deployed a compatible API:
 
 `VITE_` variables are included in the public frontend bundle at build time. Never put API keys, passwords, admin secrets, or other private credentials in this variable or in any `VITE_*` variable.
 
-If no compatible API exists yet, leave `VITE_API_BASE_URL` unset or empty. The UI will continue to show sample content; persistent records will not be available.
+The current production project does not have a records API or `VITE_API_BASE_URL`. Leave it unset until a real, authenticated API is deployed. The dashboard currently uses sample/simulated job data; saved jobs, alerts, and preferences cannot be treated as durable server-side records until that API exists.
 
 ## 5. Add a custom domain (optional)
 
