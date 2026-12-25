@@ -5,7 +5,6 @@ import {
   BookmarkIcon,
   BrandMark,
   ChevronDownIcon,
-  CopyIcon,
   DashboardIcon,
   DownloadIcon,
   EditIcon,
@@ -37,7 +36,9 @@ import {
   Button,
   ConfirmDialog,
   EmptyState,
+  ErrorState,
   IconButton,
+  LoadingState,
   MetricStrip,
   SkeletonList,
   Switch,
@@ -120,11 +121,11 @@ const NAV_ITEMS: { id: View; label: string; shortLabel: string; icon: ComponentT
 const VIEW_META: Record<View, { title: string; subtitle: string }> = {
   dashboard: {
     title: "Remote job opportunities",
-    subtitle: "Remote-only listings aggregated live from 8 public job APIs and RSS feeds.",
+    subtitle: "Curated remote listings updated throughout the day.",
   },
   live: {
     title: "Live job timeline",
-    subtitle: "Chronological feed with platform logos and real-time sync updates.",
+    subtitle: "Latest remote openings ordered by time.",
   },
   saved: {
     title: "Saved jobs",
@@ -132,11 +133,11 @@ const VIEW_META: Record<View, { title: string; subtitle: string }> = {
   },
   alerts: {
     title: "Alerts",
-    subtitle: "Configure per-posting or digest alerts with in-app, desktop, and HTML email delivery.",
+    subtitle: "Get notified per posting or as a digest via in-app, desktop, or email.",
   },
   platforms: {
-    title: "Sources & API endpoints",
-    subtitle: "Live public remote-job APIs, response health, and external search boards.",
+    title: "Sources",
+    subtitle: "Choose your remote job boards and browse external listings.",
   },
   settings: {
     title: "Settings",
@@ -176,7 +177,6 @@ export default function App() {
   const [syncing, setSyncing] = useState(false);
   const [lastSync, setLastSync] = useState<string>("--");
   const [sourceStatus, setSourceStatus] = useState<SourceStatus[]>([]);
-  const [fetchLog, setFetchLog] = useState<{ at: string; summary: string; ok: boolean }[]>([]);
   const [jobsError, setJobsError] = useState("");
 
   const [toast, setToast] = useState<{ message: string; tone: "default" | "error" } | null>(null);
@@ -229,8 +229,8 @@ export default function App() {
     try {
       await confirmation.onConfirm();
       setConfirmation(null);
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Action could not be completed.", "error");
+    } catch {
+      showToast("Couldn't complete that action. Please try again.", "error");
     } finally {
       setConfirmationBusy(false);
     }
@@ -256,7 +256,7 @@ export default function App() {
     let active = true;
     fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Sign-in service is unavailable.");
+        if (!response.ok) throw new Error("Unable to sign in right now.");
         const result = (await response.json()) as { authenticated?: boolean; authConfigured?: boolean };
         if (active) {
           setAuthConfigured(result.authConfigured !== false);
@@ -266,7 +266,7 @@ export default function App() {
       .catch(() => {
         if (active) {
           setAuthStatus("error");
-          setLoginError("Could not reach the sign-in service. Please try again.");
+          setLoginError("Unable to load right now. Please try again.");
         }
       });
     return () => {
@@ -352,11 +352,21 @@ export default function App() {
         body: JSON.stringify({ email: loginEmail, password: loginPassword, turnstileToken }),
       });
       const result = (await response.json()) as { error?: string; authenticated?: boolean };
-      if (!response.ok || !result.authenticated) throw new Error(result.error ?? "Login failed");
+      if (!response.ok || !result.authenticated) {
+        const message =
+          response.status === 401
+            ? "Invalid email or password."
+            : "Unable to sign in right now. Please try again.";
+        throw new Error(message);
+      }
       setLoginPassword("");
       setAuthStatus("signed-in");
     } catch (error) {
-      setLoginError(error instanceof Error ? error.message : "Login failed");
+      setLoginError(
+        error instanceof Error && error.message === "Invalid email or password."
+          ? error.message
+          : "Unable to sign in right now. Please try again.",
+      );
       setTurnstileToken("");
       const turnstile = (window as Window & { turnstile?: TurnstileApi }).turnstile;
       if (turnstileWidgetId.current && turnstile) turnstile.reset(turnstileWidgetId.current);
@@ -440,7 +450,7 @@ export default function App() {
     })();
   }, [authStatus]);
 
-  /* Fetch live remote jobs from all 8 public APIs */
+  /* Fetch live remote jobs */
   async function loadJobs(force = false) {
     if (syncing) return;
     setSyncing(true);
@@ -457,7 +467,7 @@ export default function App() {
         error?: string;
         updatedAt?: string;
       };
-      if (!response.ok) throw new Error(result.error || `Feed request failed (HTTP ${response.status})`);
+      if (!response.ok) throw new Error("Couldn't load jobs right now.");
       const liveJobs = Array.isArray(result.jobs)
         ? result.jobs.filter(
             (job) =>
@@ -493,17 +503,6 @@ export default function App() {
         ? new Date(result.updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
         : nowTime();
       setLastSync(stamp);
-
-      const onlineCount = sources.filter((s) => s.status === "online").length;
-      const newLabel = freshIds.size > 0 ? ` · ${freshIds.size} new` : "";
-      setFetchLog((prev) => [
-        {
-          at: stamp,
-          summary: `${liveJobs.length} remote jobs from ${onlineCount}/${PLATFORMS.length} APIs${newLabel}`,
-          ok: liveJobs.length > 0,
-        },
-        ...prev.slice(0, 14),
-      ]);
 
       // Play notification sound & fire desktop notifications for newly arrived matches
       if (freshIds.size > 0 && prefsRef.current.push) {
@@ -562,18 +561,17 @@ export default function App() {
       if (force && liveJobs.length > 0) {
         showToast(
           freshIds.size > 0
-            ? `Synced ${liveJobs.length} remote jobs (${freshIds.size} new)`
-            : `Synced ${liveJobs.length} remote jobs from ${onlineCount} APIs`,
+            ? `Updated · ${freshIds.size} new ${freshIds.size === 1 ? "role" : "roles"}`
+            : `Up to date · ${liveJobs.length} remote listings`,
         );
       }
 
       if (!liveJobs.length) {
-        setJobsError("No live remote listings returned. Try refreshing or search external boards below.");
+        setJobsError("No listings available right now. Please try again shortly.");
       }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Could not load remote jobs.";
+    } catch {
+      const message = "Couldn't load jobs right now. Please try again.";
       setJobsError(message);
-      setFetchLog((prev) => [{ at: nowTime(), summary: message, ok: false }, ...prev.slice(0, 14)]);
       showToast(message, "error");
     } finally {
       setSyncing(false);
@@ -692,22 +690,11 @@ export default function App() {
   function apply(job: Job) {
     const target = safeExternalUrl(job.applyUrl, job.platform);
     if (!target) {
-      showToast("This listing does not have a verified source link.", "error");
+      showToast("This listing link is unavailable.", "error");
       return;
     }
     window.open(target, "_blank", "noopener,noreferrer");
-    showToast(`Opened original listing on ${job.platform}`);
-  }
-
-  function copyEndpoint(url: string, name: string) {
-    if (navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(url).then(
-        () => showToast(`Copied ${name} endpoint URL`),
-        () => showToast("Could not copy URL", "error"),
-      );
-    } else {
-      showToast("Clipboard unavailable", "error");
-    }
+    showToast(`Opened listing on ${job.platform}`);
   }
 
   function resetAlertForm() {
@@ -1101,6 +1088,15 @@ export default function App() {
     showReset = true,
   ) {
     if (syncing && !list.length) return <SkeletonList count={6} />;
+    if (jobsError && !list.length && view !== "saved") {
+      return (
+        <ErrorState
+          title="Couldn't load jobs right now"
+          description="Check your connection and try refreshing."
+          onAction={() => void loadJobs(true)}
+        />
+      );
+    }
     if (!list.length) {
       return (
         <EmptyState
@@ -1193,18 +1189,14 @@ export default function App() {
 
           <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-7">
             {authStatus === "checking" ? (
-              <div className="py-6 text-center">
-                <RefreshIcon size="lg" className="mx-auto animate-spin text-[var(--faint)]" />
-                <p className="mt-3 text-[13px] text-[var(--muted)]" role="status">
-                  Checking session...
-                </p>
-              </div>
+              <LoadingState label="Loading JobPulse..." className="py-6" />
             ) : authStatus === "error" ? (
-              <div>
-                <h1 className="text-[18px] font-semibold tracking-tight">Sign-in unavailable</h1>
+              <div className="text-center">
+                <h1 className="text-[17px] font-semibold tracking-tight">Couldn't open JobPulse</h1>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--muted)]">{loginError}</p>
                 <Button variant="primary" size="md" className="mt-5 w-full" onClick={() => window.location.reload()}>
-                  Retry
+                  <RefreshIcon size="xs" />
+                  Try again
                 </Button>
               </div>
             ) : (
@@ -1345,7 +1337,7 @@ export default function App() {
             />
           </div>
           <p className="mt-1.5 font-mono text-[11px] text-[var(--faint)] tabular-nums">
-            Synced {lastSync} · {onlineSourcesCount}/{PLATFORMS.length} APIs
+            Updated {lastSync}
           </p>
         </div>
       </aside>
@@ -1393,7 +1385,7 @@ export default function App() {
             </label>
 
             <IconButton
-              label="Refresh all remote job feeds"
+              label="Refresh jobs"
               disabled={syncing}
               onClick={() => void loadJobs(true)}
             >
@@ -1489,7 +1481,7 @@ export default function App() {
                   { label: "Remote listings", value: activeJobsCount },
                   { label: "Posted today", value: newTodayCount },
                   { label: "Saved jobs", value: allSavedEntries.length },
-                  { label: "APIs online", value: `${onlineSourcesCount}/${PLATFORMS.length}` },
+                  { label: "Sources live", value: `${onlineSourcesCount}/${PLATFORMS.length}` },
                 ]}
               />
 
@@ -1559,20 +1551,22 @@ export default function App() {
                   {dashboardJobs.length} remote {dashboardJobs.length === 1 ? "listing" : "listings"}
                   {newJobIds.size > 0 ? ` · ${newJobIds.size} new` : ""}
                 </span>
-                <span className="font-mono tabular-nums">Synced {lastSync}</span>
+                <span className="font-mono tabular-nums">Updated {lastSync}</span>
               </div>
 
-              {jobsError && (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-[var(--warn)]">
-                  {jobsError}
-                </p>
+              {jobsError && dashboardJobs.length > 0 && (
+                <ErrorState
+                  compact
+                  title={jobsError}
+                  onAction={() => void loadJobs(true)}
+                />
               )}
 
               {renderJobCollection(
                 dashboardJobs,
                 layoutMode,
                 "No matching remote jobs",
-                "Try adjusting your search or resetting filters to see all live remote listings.",
+                "Try adjusting your search or resetting filters to see all remote listings.",
               )}
 
               <ExternalBoardsPanel query={search || (category !== "All" ? category : "remote")} />
@@ -1585,10 +1579,10 @@ export default function App() {
               {/* Source health overview with logos */}
               <section className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-5 py-3">
-                  <h2 className="text-[13px] font-semibold text-[var(--ink)]">Live API sources</h2>
+                  <h2 className="text-[13px] font-semibold text-[var(--ink)]">Sources</h2>
                   <span className="inline-flex items-center gap-2 text-[12px] text-[var(--faint)]">
                     {liveOn && <span aria-hidden="true" className="live-dot" />}
-                    {liveOn ? "Auto-syncs every 15 minutes" : "Auto-sync paused"}
+                    {liveOn ? "Auto-updates every 15 minutes" : "Auto-update paused"}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-px bg-[var(--line)] sm:grid-cols-2 lg:grid-cols-4">
@@ -1633,13 +1627,6 @@ export default function App() {
                     );
                   })}
                 </div>
-                {fetchLog.length > 0 && (
-                  <div className="border-t border-[var(--line)] bg-[var(--surface-subtle)]/40 px-5 py-2.5">
-                    <p className="font-mono text-[11px] text-[var(--faint)] tabular-nums">
-                      Latest sync ({fetchLog[0].at}): {fetchLog[0].summary}
-                    </p>
-                  </div>
-                )}
               </section>
 
               <FilterBar
@@ -1661,7 +1648,7 @@ export default function App() {
                 dashboardJobs,
                 layoutMode,
                 "No listings in timeline",
-                "Try clearing your filters or syncing the live remote feeds.",
+                "Try clearing your filters or refreshing the feed.",
               )}
             </div>
           )}
@@ -2130,16 +2117,16 @@ export default function App() {
             </div>
           )}
 
-          {/* ---------- PLATFORMS / SOURCES & API ENDPOINTS ---------- */}
+          {/* ---------- PLATFORMS / SOURCES ---------- */}
           {view === "platforms" && (
             <div key="platforms" className="view-in mt-6 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-[13px] text-[var(--muted)]">
-                  All {PLATFORMS.length} live sources return verified remote-only job postings via public endpoints.
+                  Choose which remote job boards appear in your feed.
                 </p>
                 <Button variant="primary" size="sm" disabled={syncing} onClick={() => void loadJobs(true)}>
                   <RefreshIcon size="xs" className={syncing ? "animate-spin" : ""} />
-                  Refresh all APIs
+                  Refresh
                 </Button>
               </div>
 
@@ -2149,13 +2136,12 @@ export default function App() {
                   const off = prefs.platformsOff.includes(p);
                   const src = sourceStatus.find((s) => s.name === p);
                   const inFeed = jobs.filter((j) => j.platform === p).length;
-                  const endpoint = src?.endpoint || meta.endpoint;
                   const statusLabel = off
                     ? "Hidden"
                     : src?.status === "online"
-                      ? "Online"
+                      ? "Live"
                       : src?.status === "unavailable"
-                        ? "Unavailable"
+                        ? "Offline"
                         : "Pending";
                   const statusColor = off
                     ? "text-[var(--faint)]"
@@ -2172,60 +2158,48 @@ export default function App() {
                         off ? "opacity-65" : ""
                       }`}
                     >
-                      <div className="flex min-w-0 items-start gap-3.5">
+                      <div className="flex min-w-0 items-center gap-3.5">
                         <PlatformMark platform={p} size={40} />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <h2 className="text-[15px] font-semibold text-[var(--ink)]">{p}</h2>
-                            <span className="font-mono text-[11px] text-[var(--faint)]">{meta.format}</span>
                             <span aria-hidden="true" className="text-[var(--line-strong)]">·</span>
                             <span className={`text-[12px] font-medium ${statusColor}`}>{statusLabel}</span>
                             <span aria-hidden="true" className="text-[var(--line-strong)]">·</span>
                             <span className="font-mono text-[12px] text-[var(--muted)] tabular-nums">
-                              {inFeed} jobs
+                              {inFeed} {inFeed === 1 ? "job" : "jobs"}
                             </span>
-                            {typeof src?.latencyMs === "number" && (
-                              <>
-                                <span aria-hidden="true" className="text-[var(--line-strong)]">·</span>
-                                <span className="font-mono text-[11px] text-[var(--faint)] tabular-nums">
-                                  {src.latencyMs}ms
-                                </span>
-                              </>
-                            )}
                           </div>
                           <p className="mt-0.5 text-[12px] text-[var(--muted)]">{meta.description}</p>
-                          <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
-                            <code className="min-w-0 flex-1 truncate rounded border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[11px] text-[var(--muted)] sm:flex-initial">
-                              {endpoint}
-                            </code>
-                            <button
-                              type="button"
-                              aria-label={`Copy ${p} API URL`}
-                              onClick={() => copyEndpoint(endpoint, p)}
-                              className="shrink-0 rounded p-1 text-[var(--faint)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
-                            >
-                              <CopyIcon size="xs" />
-                            </button>
-                          </div>
                         </div>
                       </div>
 
                       <div className="flex shrink-0 items-center justify-between gap-2.5 pl-0 sm:justify-start sm:pl-[54px] lg:pl-0">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={off}
-                          onClick={() => {
-                            setPlatformFilter(p);
-                            setView("dashboard");
-                          }}
-                        >
-                          View jobs
-                          <ArrowUpRightIcon size="xs" />
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={meta.site}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-[12px] font-medium text-[var(--muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+                          >
+                            Visit
+                            <ArrowUpRightIcon size="xs" />
+                          </a>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={off}
+                            onClick={() => {
+                              setPlatformFilter(p);
+                              setView("dashboard");
+                            }}
+                          >
+                            View jobs
+                          </Button>
+                        </div>
                         <Switch
                           checked={!off}
-                          label={`Toggle ${p} feed`}
+                          label={`Toggle ${p}`}
                           onChange={() => togglePlatform(p)}
                         />
                       </div>

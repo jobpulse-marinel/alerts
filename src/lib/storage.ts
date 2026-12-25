@@ -119,10 +119,10 @@ export async function remoteRecordsApi(action: string, args: Record<string, unkn
   try {
     json = await res.json();
   } catch {
-    throw new Error(`Request failed (HTTP ${res.status})`);
+    throw new Error("Unable to save changes right now.");
   }
   if (!res.ok || json?.error) {
-    throw new Error(String(json?.error ?? json?.message ?? `Request failed (HTTP ${res.status})`));
+    throw new Error("Unable to save changes right now.");
   }
   return json?.data ?? null;
 }

@@ -202,6 +202,86 @@ export function SkeletonList({ count = 5 }: { count?: number }) {
   );
 }
 
+/* ---------- LoadingState ---------- */
+export function LoadingState({
+  label = "Loading...",
+  className = "",
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`flex flex-col items-center justify-center gap-3 py-12 text-center ${className}`}
+    >
+      <RefreshIcon size="md" className="animate-spin text-[var(--faint)]" />
+      <p className="text-[13px] text-[var(--faint)]">{label}</p>
+    </div>
+  );
+}
+
+/* ---------- ErrorState ---------- */
+export function ErrorState({
+  title = "Couldn't load this right now",
+  description = "Please try again in a moment.",
+  actionLabel = "Try again",
+  onAction,
+  compact = false,
+}: {
+  title?: string;
+  description?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  compact?: boolean;
+}) {
+  if (compact) {
+    return (
+      <div
+        role="alert"
+        className="surface-in flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <AlertIcon size="sm" className="shrink-0 text-[var(--muted)]" />
+          <p className="text-[13px] text-[var(--muted)]">{title}</p>
+        </div>
+        {onAction && (
+          <Button variant="secondary" size="sm" onClick={onAction}>
+            <RefreshIcon size="xs" />
+            {actionLabel}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="alert"
+      className="surface-in rounded-xl border border-[var(--line)] bg-[var(--surface)] px-6 py-12 text-center"
+    >
+      <div className="mx-auto mb-3.5 flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--muted)]">
+        <AlertIcon size="md" />
+      </div>
+      <p className="text-[15px] font-semibold text-[var(--ink)]">{title}</p>
+      {description && (
+        <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-[var(--faint)]">
+          {description}
+        </p>
+      )}
+      {onAction && (
+        <div className="mt-5 flex justify-center">
+          <Button variant="secondary" size="sm" onClick={onAction}>
+            <RefreshIcon size="xs" />
+            {actionLabel}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ---------- ConfirmDialog ---------- */
 export function ConfirmDialog({
   title,

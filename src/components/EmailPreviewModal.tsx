@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { postedLabel, type AlertItem, type Job } from "../lib/types";
 import { CloseIcon, CopyIcon, DownloadIcon, MailIcon, RefreshIcon } from "./Icons";
-import { Button, IconButton } from "./ui";
+import { Button, ErrorState, IconButton, LoadingState } from "./ui";
 
 export function EmailPreviewModal({
   jobs,
@@ -28,6 +28,7 @@ export function EmailPreviewModal({
   const [error, setError] = useState("");
   const [recipient, setRecipient] = useState("");
   const [sending, setSending] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -86,7 +87,7 @@ export function EmailPreviewModal({
           emailConfigured?: boolean;
           error?: string;
         };
-        if (!res.ok) throw new Error(data.error || `Preview failed (HTTP ${res.status})`);
+        if (!res.ok) throw new Error("Couldn't load the preview right now.");
         if (active) {
           setSubject(data.subject ?? "");
           setHtml(data.html ?? "");
@@ -94,8 +95,8 @@ export function EmailPreviewModal({
           setEmailConfigured(Boolean(data.emailConfigured));
         }
       })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : "Could not load preview.");
+      .catch(() => {
+        if (active) setError("Couldn't load the preview right now.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -104,7 +105,7 @@ export function EmailPreviewModal({
     return () => {
       active = false;
     };
-  }, [jobs, alert, mode]);
+  }, [jobs, alert, mode, retryKey]);
 
   async function handleSend() {
     if (sending) return;
@@ -154,16 +155,16 @@ export function EmailPreviewModal({
         error?: string;
         message?: string;
       };
-      if (!res.ok) throw new Error(data.error || "Email could not be sent.");
+      if (!res.ok) throw new Error("Couldn't send email right now.");
       onNotify(
         data.message ||
           (mode === "per_posting"
-            ? `Sent ${data.jobsIncluded ?? 1} individual job alert email(s)`
-            : `Sent digest email with ${data.jobsIncluded ?? payloadJobs.length} listings`),
+            ? `Sent ${data.jobsIncluded ?? 1} job alert email${(data.jobsIncluded ?? 1) === 1 ? "" : "s"}`
+            : `Sent digest with ${data.jobsIncluded ?? payloadJobs.length} listings`),
       );
       onClose();
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : "Failed to send email.", "error");
+    } catch {
+      onNotify("Couldn't send email right now. Please try again.", "error");
     } finally {
       setSending(false);
     }
@@ -280,12 +281,15 @@ export function EmailPreviewModal({
         {/* Sandboxed Email Render */}
         <div className="min-h-[340px] flex-1 overflow-y-auto bg-[var(--bg)]">
           {loading ? (
-            <div className="flex h-[340px] items-center justify-center gap-2 text-[13px] text-[var(--faint)]">
-              <RefreshIcon size="sm" className="animate-spin" />
-              Rendering template...
-            </div>
+            <LoadingState label="Preparing preview..." className="h-[340px]" />
           ) : error ? (
-            <div className="p-6 text-center text-[13px] text-[var(--danger)]">{error}</div>
+            <div className="flex h-[340px] items-center justify-center p-6">
+              <ErrorState
+                title={error}
+                description="Try again or check back in a moment."
+                onAction={() => setRetryKey((k) => k + 1)}
+              />
+            </div>
           ) : viewTab === "html" ? (
             <iframe
               title="JobPulse HTML email preview"
@@ -304,9 +308,7 @@ export function EmailPreviewModal({
         <div className="shrink-0 space-y-2 border-t border-[var(--line)] bg-[var(--surface)] px-5 py-3.5">
           {emailConfigured === false && (
             <p className="text-[12px] text-[var(--faint)]">
-              To send live emails, configure <code className="font-mono text-[var(--muted)]">RESEND_API_KEY</code> and{" "}
-              <code className="font-mono text-[var(--muted)]">ALERT_FROM_EMAIL</code> in Cloudflare Pages secrets or{" "}
-              <code className="font-mono text-[var(--muted)]">.env</code>. You can copy or download the HTML template anytime.
+              Email delivery isn't available right now. You can still copy or download this preview.
             </p>
           )}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -314,7 +316,7 @@ export function EmailPreviewModal({
               type="email"
               value={recipient}
               onChange={(e) => setRecipient(e.target.value)}
-              placeholder="Recipient email (optional if ALERT_TO_EMAIL is set)"
+              placeholder="Recipient email"
               aria-label="Recipient email address"
               className="h-9 w-full min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 text-[13px] text-[var(--ink)] outline-none placeholder:text-[var(--faint)] focus:border-[var(--ink)] focus:bg-[var(--surface)]"
             />

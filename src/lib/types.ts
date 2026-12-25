@@ -146,7 +146,7 @@ export const PLATFORM_META: Record<
     site: "https://weworkremotely.com",
     accent: "#18181B",
     soft: "#F4F4F5",
-    description: "Largest remote-first community job board RSS feed.",
+    description: "Largest remote-first community job board.",
   },
   "Remotive": {
     endpoint: "https://remotive.com/api/remote-jobs?limit=100",
