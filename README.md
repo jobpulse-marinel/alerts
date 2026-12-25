@@ -1,66 +1,51 @@
 # JobPulse
 
-JobPulse is a private job-discovery dashboard that combines public remote-job feeds with search shortcuts to major job boards. Listings remain attributed to their original publishers, and application actions open the original listing rather than a fake or internal application form.
+JobPulse is a minimalist, **remote-only** job-discovery dashboard that aggregates live public remote-job APIs and RSS feeds alongside remote search shortcuts to major job boards. Every listing displays its original platform logo and attribution, and **Apply** always opens the verified original listing directly.
 
-## Production
+## Live remote job feeds (8 verified APIs & RSS)
 
-- **Cloudflare Pages:** https://alerts-dzx.pages.dev
-- **GitHub repository:** jobpulse-marinel/alerts
-- **Production branch:** main
-- **Cloudflare account:** 1ddc3d5349ac245a6c4bbb5614affa12
+The `GET /api/jobs` endpoint fetches, normalizes, deduplicates, filters strictly to **remote-only** roles, sorts by publication date, and caches listings for 15 minutes:
 
-## Live job feeds
+| Platform | Format | Public Endpoint | Apply Destination |
+| --- | --- | --- | --- |
+| Remote OK | JSON | `https://remoteok.com/api` | Original Remote OK listing |
+| Jobicy | JSON | `https://jobicy.com/api/jobs?count=100` | Original Jobicy listing |
+| We Work Remotely | RSS | `https://weworkremotely.com/remote-jobs.rss` | Original We Work Remotely listing |
+| Remotive | JSON | `https://remotive.com/api/remote-jobs?limit=100` | Original Remotive listing |
+| Arbeitnow | JSON | `https://www.arbeitnow.com/api/job-board-api` | Original Arbeitnow listing (`remote === true` only) |
+| Working Nomads | JSON | `https://www.workingnomads.com/api/exposed_jobs/` | Original Working Nomads listing |
+| Himalayas | JSON | `https://himalayas.app/jobs/api?limit=50` | Original Himalayas listing |
+| NoDesk | RSS | `https://nodesk.co/remote-jobs/index.xml` | Original NoDesk listing |
 
-The authenticated GET /api/jobs Pages Function currently reads:
+Each listing URL is validated against HTTPS and its provider's hostname allowlist before being displayed or opened. A failure on one source never blocks the remaining sources from returning live listings.
 
-| Provider | Feed | Apply destination |
-| --- | --- | --- |
-| Remote OK | https://remoteok.com/api | Original Remote OK job listing |
-| Jobicy | https://jobicy.com/api/jobs?count=100 | Original Jobicy job listing (public API URL) |
-| We Work Remotely | https://weworkremotely.com/remote-jobs.rss | Original We Work Remotely job listing |
+### External remote job-search destinations
 
-Listings are normalized, deduplicated, categorized, sorted by publication date, and cached for 15 minutes in Cloudflare KV. The dashboard refreshes automatically every 15 minutes while live refresh is enabled. A source failure does not prevent successful providers from returning results.
+JobPulse also provides direct remote search shortcuts for LinkedIn, Indeed Philippines, JobStreet Philippines, Glassdoor, Wellfound, Upwork, OnlineJobs.ph, Kalibrr, Bossjob Philippines, PhilJobNet, WorkAbroad.ph, Jora Philippines, Careerjet Philippines, Monster, Google Jobs, Remote OK, Jobicy, and We Work Remotely.
 
-Every live job must have a validated HTTPS URL on its provider's domain. Each card links to the original source, and **Apply now** opens that original listing in a new tab. The applicant completes the application on the employer/provider platform; JobPulse does not submit applications.
+## Features
 
-### External job-search destinations
+- **Chronological timeline & list views** with each platform's SVG logo displayed on the timeline node and across every card, drawer, and source row.
+- **Real-time new job detection** comparing each sync against seen listing IDs.
+- **Complete notifications center** with `All`, `Unread`, `Alerts`, and `New` tabs, mark-all-read, dismiss, clear-all, and optional **desktop browser notifications**.
+- **Full keyword alerts** with live match previews, quick-add presets, edit/pause/resume/delete controls, and one-click match filtering.
+- **Saved jobs & application tracking** with persistent snapshots, `To apply` / `Applied` status filters, and CSV/JSON export.
+- **Sources & API inspector** listing every endpoint URL with copy-to-clipboard, live status, response latency, job count, and per-source visibility toggles.
 
-The dashboard provides search shortcuts for LinkedIn, Indeed Philippines, JobStreet Philippines, Glassdoor, Wellfound, Upwork, OnlineJobs.ph, Kalibrr, Bossjob Philippines, PhilJobNet, WorkAbroad.ph, Jora Philippines, Careerjet Philippines, Monster, Google Jobs, Remote OK, Jobicy, and We Work Remotely.
+## Architecture
 
-These shortcuts open the external sites directly. They are not represented as connected APIs and their listings are not scraped or imported into the JobPulse feed.
-
-## Runtime architecture
-
-- React, Vite, TypeScript, Tailwind CSS
-- Cloudflare Pages for the frontend and same-origin Functions
-- Cloudflare Turnstile for login challenge verification
-- HMAC-SHA-256 signed, eight-hour __Host- session cookie
-- Server-side revocation and login-failure throttling in AUTH_KV
-- 15-minute public feed cache in JOBS_CACHE_KV
-- Security headers from Pages Functions middleware and public/_headers
-
-### Cloudflare bindings
-
-| Binding | Resource | Purpose |
-| --- | --- | --- |
-| AUTH_KV | JobPulse Auth Security | Session records and login throttling |
-| JOBS_CACHE_KV | JobPulse Public Jobs Cache | Normalized job-feed cache |
-
-Production secrets are configured in Cloudflare Pages and are never committed:
-
-- ADMIN_EMAIL
-- ADMIN_PASSWORD
-- SESSION_SECRET
-- TURNSTILE_SECRET_KEY
-
-Preview deployments intentionally do not receive production secrets or production KV bindings.
+- React 18, Vite 6, TypeScript, Tailwind CSS
+- Custom unified SVG icon & platform logo system (`src/components/Icons.tsx`)
+- Express + Vite server (`server.ts`) running the Cloudflare Pages Functions handlers locally/in Node.js with in-memory TTL caching
+- Optional admin authentication via `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET`, and `TURNSTILE_SECRET_KEY` (documented in `.env.example`)
+- Browser persistence via `localStorage`, with optional remote sync via `VITE_API_BASE_URL`
 
 ## Local development
 
 Requirements: Node.js 20+ and npm.
 
 ```bash
-npm ci
+npm install
 npm run dev
 ```
 
@@ -70,23 +55,12 @@ Build:
 npm run build
 ```
 
-Pages Functions are executed by the Cloudflare Pages runtime, not by the Vite development server. Use Wrangler Pages local development with separate local secrets and non-production KV resources when testing the authentication and live-feed Functions.
+Production start:
 
-## Persistence status
-
-The live job feed is operational independently of the optional records API. Saved jobs, alerts, preferences, and application tracking still require a compatible authenticated records API to persist durably across devices and sessions. Do not treat local-only fallback state as a server-side record.
-
-## Documentation
-
-- [Cloudflare deployment guide](CLOUDFLARE_DEPLOYMENT.md)
-- [Cloudflare security and live-feed architecture](CLOUDFLARE_SECURITY.md)
+```bash
+npm start
+```
 
 ## Provider terms and attribution
 
-JobPulse uses provider-published public feeds and keeps source attribution and original listing links visible:
-
-- [Remote OK API and attribution guidance](https://remoteok.com/faq)
-- [Jobicy API documentation and fair-use rules](https://jobicy.com/jobs-rss-feed)
-- [We Work Remotely public RSS feed](https://weworkremotely.com/remote-job-rss-feed)
-
-Provider feeds and availability may change. JobPulse does not scrape logged-in areas, bypass access controls, or claim every external job board is a connected API.
+JobPulse uses provider-published public remote feeds and keeps source attribution and original listing links visible. It does not scrape logged-in areas, bypass access controls, or claim external job-search links are connected APIs.

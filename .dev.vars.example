@@ -2,3 +2,7 @@ ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=replace-with-a-long-random-password
 SESSION_SECRET=replace-with-output-from-openssl-rand-base64-32
 TURNSTILE_SECRET_KEY=replace-with-your-local-turnstile-secret
+# Optional HTML email alert delivery via Resend
+RESEND_API_KEY=replace-with-your-resend-api-key
+ALERT_FROM_EMAIL=JobPulse <alerts@yourdomain.com>
+ALERT_TO_EMAIL=you@example.com

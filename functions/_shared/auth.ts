@@ -9,7 +9,11 @@ export type AuthEnv = {
   ADMIN_PASSWORD?: string;
   SESSION_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
+  RESEND_API_KEY?: string;
+  ALERT_FROM_EMAIL?: string;
+  ALERT_TO_EMAIL?: string;
   AUTH_KV?: KVNamespaceLike;
+  JOBS_CACHE_KV?: KVNamespaceLike;
 };
 
 export type PagesFunction<Env> = (context: {

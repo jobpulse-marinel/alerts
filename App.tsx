@@ -1,125 +1,187 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent } from "react";
 import {
-  Activity, Bell, Bookmark, Briefcase, Check, Clock, Globe, LayoutDashboard,
-  LogOut, MapPin, Pause, Play, Plus, Radio, RefreshCw, Search, Settings, Sparkles,
-  Trash2, X, Zap,
-} from "lucide-react";
-
-/* ---------- types ---------- */
-type Job = {
-  id: string; title: string; company: string; platform: string; location: string;
-  remote: boolean; type: string; salary: string; salarySort: number; postedMins: number;
-  match: number; tags: string[]; desc: string; category: string;
-  applyUrl: string; sourceUrl: string; postedAt: string | null;
-};
-type AlertItem = { id: string; recordId?: string; keyword: string; category: string; platform: string; frequency: string; paused: boolean };
-type Notif = { id: string; jobId: string; title: string; company: string; platform: string; when: string };
-type Prefs = { platformsOff: string[]; bellIds: string[]; readIds: string[]; appliedIds: string[]; push: boolean; digest: boolean; minMatch: number; aboveOnly: boolean };
-type View = "dashboard" | "live" | "saved" | "alerts" | "platforms" | "settings";
-
-const CATEGORIES = ["All", "Technology", "Data & Analytics", "Customer Support", "Digital Marketing", "Affiliate Marketing", "Email Marketing", "SEO", "Social Media", "Paid Ads / PPC", "Content Marketing", "CRM / Automation", "Influencer Marketing", "Sales", "Administration & Operations", "Human Resources", "Finance", "Design", "Writing", "Legal", "Education", "Healthcare", "Other", "Remote"];
-const PLATFORMS = ["Remote OK", "Jobicy", "We Work Remotely"];
-const TYPES = ["All types", "Full-time", "Part-time", "Contract", "Freelance", "Internship"];
-const PLATFORM_META: Record<string, { color: string; soft: string; fetched: number }> = {
-  "Remote OK": { color: "#d94f30", soft: "#fdeee9", fetched: 0 },
-  "Jobicy": { color: "#5c63d8", soft: "#eeefff", fetched: 0 },
-  "We Work Remotely": { color: "#1d1d1f", soft: "#eeeeef", fetched: 0 },
-};
-const EXTERNAL_JOB_BOARDS = [
-  { name: "LinkedIn", url: (q: string) => `https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(q)}` },
-  { name: "Indeed", url: (q: string) => `https://ph.indeed.com/jobs?q=${encodeURIComponent(q)}` },
-  { name: "JobStreet Philippines", url: (q: string) => `https://ph.jobstreet.com/jobs?keywords=${encodeURIComponent(q)}` },
-  { name: "Glassdoor", url: (q: string) => `https://www.glassdoor.com/Job/jobs.htm?sc.keyword=${encodeURIComponent(q)}` },
-  { name: "Wellfound", url: (q: string) => `https://wellfound.com/jobs${q ? `?query=${encodeURIComponent(q)}` : ""}` },
-  { name: "Upwork", url: (q: string) => `https://www.upwork.com/nx/search/jobs/?q=${encodeURIComponent(q)}` },
-  { name: "OnlineJobs.ph", url: (q: string) => `https://www.onlinejobs.ph/jobseekers/jobsearch?jobkeyword=${encodeURIComponent(q)}` },
-  { name: "Kalibrr", url: (_q: string) => "https://www.kalibrr.com/" },
-  { name: "Bossjob Philippines", url: (q: string) => `https://bossjob.ph/en-us/jobs-hiring?keyword=${encodeURIComponent(q)}` },
-  { name: "Google Jobs", url: (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q + " jobs")}` },
-  { name: "Remote OK", url: (q: string) => `https://remoteok.com/remote-${encodeURIComponent(q.toLowerCase().replace(/\s+/g, "-"))}-jobs` },
-  { name: "Jobicy", url: (q: string) => `https://jobicy.com/jobs?search=${encodeURIComponent(q)}` },
-  { name: "We Work Remotely", url: (_q: string) => "https://weworkremotely.com/remote-jobs" },
-  { name: "PhilJobNet", url: (q: string) => `https://philjobnet.gov.ph/` },
-  { name: "WorkAbroad.ph", url: (_q: string) => "https://www.workabroad.ph/" },
-  { name: "Jora Philippines", url: (q: string) => `https://ph.jora.com/j?sp=search&q=${encodeURIComponent(q)}` },
-  { name: "Careerjet Philippines", url: (q: string) => `https://www.careerjet.ph/search/jobs?s=${encodeURIComponent(q)}` },
-  { name: "Monster", url: (q: string) => `https://www.monster.com/jobs/search?q=${encodeURIComponent(q)}` },
-];
-
-const INITIAL_JOBS: Job[] = [];
-
-function postedLabel(mins: number) {
-  if (mins < 2) return "Just now";
-  if (mins < 60) return `${mins}m ago`;
-  if (mins < 1440) return `${Math.round(mins / 60)}h ago`;
-  return `${Math.round(mins / 1440)}d ago`;
-}
-function nowTime() {
-  return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
-
-/* ---------- records API ---------- */
-async function api(action: string, args: Record<string, unknown>) {
-  const endpoint = import.meta.env.VITE_API_BASE_URL;
-  if (!endpoint) throw new Error("API endpoint is not configured");
-  let res: Response;
-  try {
-    res = await fetch(`${endpoint.replace(/\/$/, "")}/actions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action, args }),
-    });
-  } catch {
-    throw new Error("Network connection failed. Check your connection and try again.");
-  }
-  let json: any = null;
-  try { json = await res.json(); } catch { /* report an actionable error below */ }
-  if (!res.ok) {
-    const detail = json?.error ?? json?.message;
-    throw new Error(typeof detail === "string" ? detail : `Request failed (HTTP ${res.status})`);
-  }
-  if (json?.error) throw new Error(String(json.error));
-  if (!json || !Object.prototype.hasOwnProperty.call(json, "data")) {
-    throw new Error("The server returned an unexpected response. Please try again.");
-  }
-  return json.data;
-}
+  ArrowUpRightIcon,
+  BellIcon,
+  BookmarkIcon,
+  BrandMark,
+  ChevronDownIcon,
+  CopyIcon,
+  DashboardIcon,
+  DownloadIcon,
+  EditIcon,
+  FeedIcon,
+  GlobeIcon,
+  ListIcon,
+  LogOutIcon,
+  MailIcon,
+  PauseIcon,
+  PlatformMark,
+  PlayIcon,
+  PlusIcon,
+  RefreshIcon,
+  SearchIcon,
+  SettingsIcon,
+  TimelineIcon,
+  TrashIcon,
+  type IconProps,
+} from "./src/components/Icons";
+import { EmailPreviewModal } from "./src/components/EmailPreviewModal";
+import { ExternalBoardsPanel } from "./src/components/ExternalBoardsPanel";
+import { FilterBar } from "./src/components/FilterBar";
+import { JobCard } from "./src/components/JobCard";
+import { JobDetailModal } from "./src/components/JobDetailModal";
+import { JobTimeline } from "./src/components/JobTimeline";
+import { NotificationDrawer } from "./src/components/NotificationDrawer";
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  IconButton,
+  MetricStrip,
+  SkeletonList,
+  Switch,
+  Toast,
+} from "./src/components/ui";
+import {
+  clearLocalData,
+  exportSavedAsCsv,
+  exportWorkspaceJson,
+  getBrowserNotifPermission,
+  hasRemoteRecordsApi,
+  loadLocalAlerts,
+  loadLocalPrefs,
+  loadLocalSaved,
+  loadSeenJobIds,
+  remoteRecordsApi,
+  requestBrowserNotifPermission,
+  saveLocalAlerts,
+  saveLocalPrefs,
+  saveLocalSaved,
+  saveSeenJobIds,
+  sendBrowserNotification,
+} from "./src/lib/storage";
+import {
+  buildNotifications,
+  CATEGORIES,
+  DEFAULT_PREFS,
+  jobMatchesAlert,
+  nowTime,
+  PLATFORM_META,
+  PLATFORMS,
+  safeExternalUrl,
+  SUGGESTED_ALERTS,
+  TYPES,
+  type AlertItem,
+  type Job,
+  type Notif,
+  type Prefs,
+  type SavedEntry,
+  type SourceStatus,
+  type View,
+} from "./src/lib/types";
 
 const TURNSTILE_SITE_KEY = "0x4AAAAAAG2MZ2lo10nKXmnQ";
+const PAGE_SIZE = 30;
+
 type TurnstileApi = {
-  render: (container: HTMLElement, options: {
-    sitekey: string; action: string; callback: (token: string) => void;
-    "expired-callback": () => void; "error-callback": () => void;
-  }) => string;
+  render: (
+    container: HTMLElement,
+    options: {
+      sitekey: string;
+      action: string;
+      callback: (token: string) => void;
+      "expired-callback": () => void;
+      "error-callback": () => void;
+    },
+  ) => string;
   reset: (widgetId?: string) => void;
   remove: (widgetId: string) => void;
 };
 
-const DEFAULT_PREFS: Prefs = { platformsOff: [], bellIds: [], readIds: [], appliedIds: [], push: true, digest: true, minMatch: 85, aboveOnly: false };
+type ConfirmState = {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  destructive?: boolean;
+  onConfirm: () => void | Promise<void>;
+};
+
+const NAV_ITEMS: { id: View; label: string; shortLabel: string; icon: ComponentType<IconProps> }[] = [
+  { id: "dashboard", label: "Overview", shortLabel: "Home", icon: DashboardIcon },
+  { id: "live", label: "Timeline", shortLabel: "Feed", icon: FeedIcon },
+  { id: "saved", label: "Saved", shortLabel: "Saved", icon: BookmarkIcon },
+  { id: "alerts", label: "Alerts", shortLabel: "Alerts", icon: BellIcon },
+  { id: "platforms", label: "Sources", shortLabel: "Sources", icon: GlobeIcon },
+  { id: "settings", label: "Settings", shortLabel: "Settings", icon: SettingsIcon },
+];
+
+const VIEW_META: Record<View, { title: string; subtitle: string }> = {
+  dashboard: {
+    title: "Remote job opportunities",
+    subtitle: "Remote-only listings aggregated live from 8 public job APIs and RSS feeds.",
+  },
+  live: {
+    title: "Live job timeline",
+    subtitle: "Chronological feed with platform logos and real-time sync updates.",
+  },
+  saved: {
+    title: "Saved jobs",
+    subtitle: "Bookmarked remote listings and application status tracking.",
+  },
+  alerts: {
+    title: "Alerts",
+    subtitle: "Configure per-posting or digest alerts with in-app, desktop, and HTML email delivery.",
+  },
+  platforms: {
+    title: "Sources & API endpoints",
+    subtitle: "Live public remote-job APIs, response health, and external search boards.",
+  },
+  settings: {
+    title: "Settings",
+    subtitle: "Notification preferences, defaults, exports, and browser data.",
+  },
+};
 
 export default function App() {
   const [view, setView] = useState<View>("dashboard");
+  const [layoutMode, setLayoutMode] = useState<"timeline" | "list">("timeline");
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [newJobIds, setNewJobIds] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
-  const [platformFilter, setPlatformFilter] = useState("All Platforms");
+  const [platformFilter, setPlatformFilter] = useState("All Sources");
   const [typeFilter, setTypeFilter] = useState("All types");
-  const [remoteOnly, setRemoteOnly] = useState(false);
-  const [sort, setSort] = useState("newest");
-  const [saved, setSaved] = useState<Record<string, string>>({}); // jobId -> recordId or "local"
+  const [remoteOnly, setRemoteOnly] = useState(true);
+  const [savedStatusFilter, setSavedStatusFilter] = useState<"all" | "pending" | "applied">("all");
+  const [sort, setSort] = useState<"newest" | "salary">("newest");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  const [savedMap, setSavedMap] = useState<Record<string, SavedEntry>>({});
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [prefsRecordId, setPrefsRecordId] = useState<string | null>(null);
-  const [notifs, setNotifs] = useState<Notif[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [browserPermission, setBrowserPermission] = useState<NotificationPermission | "unsupported">("unsupported");
   const [selected, setSelected] = useState<Job | null>(null);
+  const [emailPreview, setEmailPreview] = useState<{
+    jobs: Job[];
+    alert?: AlertItem;
+    mode?: "per_posting" | "digest";
+  } | null>(null);
+
   const [liveOn, setLiveOn] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [lastSync, setLastSync] = useState(nowTime());
-  const [toast, setToast] = useState<string | null>(null);
-  const [confirmation, setConfirmation] = useState<{ title: string; message: string; confirmLabel: string; destructive?: boolean; onConfirm: () => void | Promise<void> } | null>(null);
+  const [lastSync, setLastSync] = useState<string>("--");
+  const [sourceStatus, setSourceStatus] = useState<SourceStatus[]>([]);
+  const [fetchLog, setFetchLog] = useState<{ at: string; summary: string; ok: boolean }[]>([]);
+  const [jobsError, setJobsError] = useState("");
+
+  const [toast, setToast] = useState<{ message: string; tone: "default" | "error" } | null>(null);
+  const [confirmation, setConfirmation] = useState<ConfirmState | null>(null);
   const [confirmationBusy, setConfirmationBusy] = useState(false);
+
   const [authStatus, setAuthStatus] = useState<"checking" | "signed-out" | "signed-in" | "error">("checking");
+  const [authConfigured, setAuthConfigured] = useState(true);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState("");
@@ -128,20 +190,34 @@ export default function App() {
   const [turnstileStatus, setTurnstileStatus] = useState<"loading" | "ready" | "error">("loading");
   const turnstileContainer = useRef<HTMLDivElement | null>(null);
   const turnstileWidgetId = useRef<string | null>(null);
-  const [fetchLog, setFetchLog] = useState<string[]>([]);
-  const [jobsError, setJobsError] = useState("");
-  const [sourceStatus, setSourceStatus] = useState<{ name: string; status: string; count: number }[]>([]);
-  const [form, setForm] = useState({ keyword: "", category: "All", platform: "All Platforms", frequency: "Instant" });
+
+  const [editingAlertId, setEditingAlertId] = useState<string | null>(null);
+  const [form, setForm] = useState({
+    keyword: "",
+    category: "All",
+    platform: "All Platforms",
+    jobType: "All types",
+    minSalary: "",
+    frequency: "Instant",
+    deliveryMode: "per_posting" as "per_posting" | "digest",
+    inAppEnabled: true,
+    emailEnabled: true,
+    desktopEnabled: true,
+  });
+
   const toastTimer = useRef<number | undefined>(undefined);
+  const prefsHydrated = useRef(false);
+  const seenInitialized = useRef(false);
+  const alertsRef = useRef<AlertItem[]>([]);
+  const prefsRef = useRef<Prefs>(DEFAULT_PREFS);
 
-  function showToast(msg: string) {
-    setToast(msg);
+  alertsRef.current = alerts;
+  prefsRef.current = prefs;
+
+  function showToast(message: string, tone: "default" | "error" = "default") {
+    setToast({ message, tone });
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 5200);
-  }
-
-  function requestConfirmation(options: { title: string; message: string; confirmLabel: string; destructive?: boolean; onConfirm: () => void | Promise<void> }) {
-    setConfirmation(options);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3800);
   }
 
   async function runConfirmation() {
@@ -151,59 +227,81 @@ export default function App() {
       await confirmation.onConfirm();
       setConfirmation(null);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "That action could not be completed. Please try again.");
+      showToast(error instanceof Error ? error.message : "Action could not be completed.", "error");
     } finally {
       setConfirmationBusy(false);
     }
   }
 
   useEffect(() => {
-    if (!confirmation) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !confirmationBusy) setConfirmation(null);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [confirmation, confirmationBusy]);
+    setBrowserPermission(getBrowserNotifPermission());
+  }, []);
 
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [view, search, category, platformFilter, typeFilter, remoteOnly, sort, savedStatusFilter, layoutMode]);
+
+  /* Session check */
   useEffect(() => {
     let active = true;
     fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Login service is unavailable. Check the Cloudflare Pages secrets.");
-        const result = await response.json() as { authenticated?: boolean };
-        if (active) setAuthStatus(result.authenticated ? "signed-in" : "signed-out");
+        if (!response.ok) throw new Error("Sign-in service is unavailable.");
+        const result = (await response.json()) as { authenticated?: boolean; authConfigured?: boolean };
+        if (active) {
+          setAuthConfigured(result.authConfigured !== false);
+          setAuthStatus(result.authenticated ? "signed-in" : "signed-out");
+        }
       })
       .catch(() => {
         if (active) {
           setAuthStatus("error");
-          setLoginError("Could not reach the login service. Deploy the Pages Functions and configure the required secrets.");
+          setLoginError("Could not reach the sign-in service. Please try again.");
         }
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
+  /* Turnstile widget (only when auth secrets are configured) */
   useEffect(() => {
-    if (authStatus !== "signed-out") return;
+    if (authStatus !== "signed-out" || !authConfigured) return;
     let cancelled = false;
     const renderWidget = () => {
       if (cancelled || !turnstileContainer.current) return;
-      const api = (window as Window & { turnstile?: TurnstileApi }).turnstile;
-      if (!api) { setTurnstileStatus("error"); setLoginError("Security verification could not load. Refresh and try again."); return; }
-      if (turnstileWidgetId.current) api.remove(turnstileWidgetId.current);
-      turnstileWidgetId.current = api.render(turnstileContainer.current, {
+      const turnstile = (window as Window & { turnstile?: TurnstileApi }).turnstile;
+      if (!turnstile) {
+        setTurnstileStatus("error");
+        setLoginError("Security verification could not load. Refresh and try again.");
+        return;
+      }
+      if (turnstileWidgetId.current) turnstile.remove(turnstileWidgetId.current);
+      turnstileWidgetId.current = turnstile.render(turnstileContainer.current, {
         sitekey: TURNSTILE_SITE_KEY,
         action: "login",
-        callback: (token) => { setTurnstileToken(token); setTurnstileStatus("ready"); },
+        callback: (token) => {
+          setTurnstileToken(token);
+          setTurnstileStatus("ready");
+        },
         "expired-callback": () => setTurnstileToken(""),
-        "error-callback": () => { setTurnstileToken(""); setTurnstileStatus("error"); setLoginError("Security verification failed. Please try again."); },
+        "error-callback": () => {
+          setTurnstileToken("");
+          setTurnstileStatus("error");
+          setLoginError("Security verification failed. Please try again.");
+        },
       });
       setTurnstileStatus("ready");
     };
     const existing = document.querySelector<HTMLScriptElement>('script[data-jobpulse-turnstile="true"]');
     const script = existing ?? document.createElement("script");
     const onLoad = () => renderWidget();
-    const onError = () => { if (!cancelled) { setTurnstileStatus("error"); setLoginError("Security verification could not load. Check your connection and retry."); } };
+    const onError = () => {
+      if (!cancelled) {
+        setTurnstileStatus("error");
+        setLoginError("Security verification could not load. Check your connection.");
+      }
+    };
     if ((window as Window & { turnstile?: TurnstileApi }).turnstile) renderWidget();
     else {
       script.addEventListener("load", onLoad);
@@ -220,17 +318,20 @@ export default function App() {
       cancelled = true;
       script.removeEventListener("load", onLoad);
       script.removeEventListener("error", onError);
-      const api = (window as Window & { turnstile?: TurnstileApi }).turnstile;
-      if (turnstileWidgetId.current && api) api.remove(turnstileWidgetId.current);
+      const turnstile = (window as Window & { turnstile?: TurnstileApi }).turnstile;
+      if (turnstileWidgetId.current && turnstile) turnstile.remove(turnstileWidgetId.current);
       turnstileWidgetId.current = null;
       setTurnstileToken("");
     };
-  }, [authStatus]);
+  }, [authStatus, authConfigured]);
 
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loginBusy) return;
-    if (!turnstileToken) { setLoginError("Complete the security verification before signing in."); return; }
+    if (authConfigured && !turnstileToken) {
+      setLoginError("Complete the security verification before signing in.");
+      return;
+    }
     setLoginBusy(true);
     setLoginError("");
     try {
@@ -240,15 +341,15 @@ export default function App() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: loginEmail, password: loginPassword, turnstileToken }),
       });
-      const result = await response.json() as { error?: string; authenticated?: boolean };
+      const result = (await response.json()) as { error?: string; authenticated?: boolean };
       if (!response.ok || !result.authenticated) throw new Error(result.error ?? "Login failed");
       setLoginPassword("");
       setAuthStatus("signed-in");
     } catch (error) {
       setLoginError(error instanceof Error ? error.message : "Login failed");
       setTurnstileToken("");
-      const api = (window as Window & { turnstile?: TurnstileApi }).turnstile;
-      if (turnstileWidgetId.current && api) api.reset(turnstileWidgetId.current);
+      const turnstile = (window as Window & { turnstile?: TurnstileApi }).turnstile;
+      if (turnstileWidgetId.current && turnstile) turnstile.reset(turnstileWidgetId.current);
     } finally {
       setLoginBusy(false);
     }
@@ -263,63 +364,191 @@ export default function App() {
     setLoginError("");
   }
 
-  /* load saved records */
+  /* Hydrate persisted state */
   useEffect(() => {
     if (authStatus !== "signed-in") return;
+
+    const localSaved = loadLocalSaved();
+    const localAlerts = loadLocalAlerts();
+    const localPrefs = loadLocalPrefs();
+    setSavedMap(localSaved);
+    setAlerts(localAlerts);
+    setPrefs(localPrefs);
+    if (!prefsHydrated.current) {
+      setRemoteOnly(localPrefs.defaultRemoteOnly);
+      setSort(localPrefs.defaultSort);
+      prefsHydrated.current = true;
+    }
+
+    if (!hasRemoteRecordsApi()) return;
+
     (async () => {
       try {
-        const savedRes = await api("records.list", { collection: "saved_jobs" });
-        const alertRes = await api("records.list", { collection: "alerts" });
-        const prefRes = await api("records.list", { collection: "preferences" });
-        const savedMap: Record<string, string> = {};
-        const extraJobs: Job[] = [];
+        const [savedRes, alertRes, prefRes] = await Promise.all([
+          remoteRecordsApi("records.list", { collection: "saved_jobs" }),
+          remoteRecordsApi("records.list", { collection: "alerts" }),
+          remoteRecordsApi("records.list", { collection: "preferences" }),
+        ]);
+
+        const mergedSaved: Record<string, SavedEntry> = { ...localSaved };
         for (const r of savedRes?.records ?? []) {
-          if (r.value?.jobId) {
-            savedMap[r.value.jobId] = r.id;
-            if (r.value.job && !INITIAL_JOBS.some((j) => j.id === r.value.jobId)) extraJobs.push(r.value.job as Job);
+          if (r?.value?.jobId && r?.value?.job) {
+            mergedSaved[r.value.jobId] = {
+              recordId: r.id,
+              savedAt: r.value.savedAt ?? new Date().toISOString(),
+              job: r.value.job as Job,
+            };
           }
         }
-        setSaved(savedMap);
-        if (extraJobs.length) setJobs((prev) => [...extraJobs, ...prev]);
-        setAlerts((alertRes?.records ?? []).map((r: any) => ({
-          id: r.id, recordId: r.id, keyword: r.value.keyword ?? "", category: r.value.category ?? "All",
-          platform: r.value.platform ?? "All Platforms", frequency: r.value.frequency ?? "Instant", paused: !!r.value.paused,
-        })));
+        setSavedMap(mergedSaved);
+        saveLocalSaved(mergedSaved);
+
+        if (Array.isArray(alertRes?.records) && alertRes.records.length > 0) {
+          const remoteAlerts: AlertItem[] = alertRes.records.map((r: any) => ({
+            id: r.id,
+            recordId: r.id,
+            keyword: r.value.keyword ?? "",
+            category: r.value.category ?? "All",
+            platform: r.value.platform ?? "All Platforms",
+            frequency: r.value.frequency ?? "Instant",
+            paused: !!r.value.paused,
+          }));
+          setAlerts(remoteAlerts);
+          saveLocalAlerts(remoteAlerts);
+        }
+
         const pref = prefRes?.records?.[0];
-        if (pref) { setPrefsRecordId(pref.id); setPrefs({ ...DEFAULT_PREFS, ...pref.value }); }
+        if (pref) {
+          setPrefsRecordId(pref.id);
+          const mergedPrefs = { ...DEFAULT_PREFS, ...pref.value };
+          setPrefs(mergedPrefs);
+          saveLocalPrefs(mergedPrefs);
+        }
       } catch {
-        // API unavailable in preview: show sample alerts so the workspace is explorable.
-        setAlerts([
-          { id: "sample-1", keyword: "Klaviyo", category: "Email Marketing", platform: "All Platforms", frequency: "Instant", paused: false },
-          { id: "sample-2", keyword: "Affiliate Manager", category: "Affiliate Marketing", platform: "LinkedIn", frequency: "Daily", paused: false },
-        ]);
+        // Keep local state intact
       }
     })();
   }, [authStatus]);
 
+  /* Fetch live remote jobs from all 8 public APIs */
   async function loadJobs(force = false) {
     if (syncing) return;
     setSyncing(true);
     setJobsError("");
     try {
       const response = await fetch(`/api/jobs${force ? "?refresh=1" : ""}`, {
-        credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
       });
-      const result = await response.json() as { jobs?: Job[]; sources?: { name: string; status: string; count: number }[]; error?: string; updatedAt?: string };
-      if (!response.ok) throw new Error(result.error || `Job feed request failed (HTTP ${response.status})`);
-      const liveJobs = Array.isArray(result.jobs) ? result.jobs.filter((job) =>
-        typeof job.applyUrl === "string" && typeof job.sourceUrl === "string"
-        && /^https:\/\//i.test(job.applyUrl) && /^https:\/\//i.test(job.sourceUrl)
-      ) : [];
+      const result = (await response.json()) as {
+        jobs?: Job[];
+        sources?: SourceStatus[];
+        error?: string;
+        updatedAt?: string;
+      };
+      if (!response.ok) throw new Error(result.error || `Feed request failed (HTTP ${response.status})`);
+      const liveJobs = Array.isArray(result.jobs)
+        ? result.jobs.filter(
+            (job) =>
+              job.remote === true &&
+              typeof job.applyUrl === "string" &&
+              typeof job.sourceUrl === "string" &&
+              /^https:\/\//i.test(job.applyUrl) &&
+              /^https:\/\//i.test(job.sourceUrl),
+          )
+        : [];
+
+      // Detect genuinely new listings compared to stored seen IDs
+      const previousSeen = loadSeenJobIds();
+      const freshIds = new Set<string>();
+      if (previousSeen.size > 0 || seenInitialized.current) {
+        for (const job of liveJobs) {
+          if (!previousSeen.has(job.id)) freshIds.add(job.id);
+        }
+      }
+      seenInitialized.current = true;
+      setNewJobIds((prev) => {
+        if (freshIds.size === 0 && !force) return prev;
+        const merged = new Set(prev);
+        for (const id of freshIds) merged.add(id);
+        return merged;
+      });
+      saveSeenJobIds(Array.from(new Set([...liveJobs.map((j) => j.id), ...previousSeen])));
+
       setJobs(liveJobs);
-      setSourceStatus(Array.isArray(result.sources) ? result.sources : []);
-      setLastSync(result.updatedAt ? new Date(result.updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : nowTime());
-      setFetchLog((result.sources ?? []).map((source) => `${source.name}: ${source.status === "online" ? `${source.count} live listings` : "temporarily unavailable"}`));
-      if (!liveJobs.length) setJobsError("No live listings were returned. Try refreshing or open one of the job boards below.");
+      const sources = Array.isArray(result.sources) ? result.sources : [];
+      setSourceStatus(sources);
+      const stamp = result.updatedAt
+        ? new Date(result.updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+        : nowTime();
+      setLastSync(stamp);
+
+      const onlineCount = sources.filter((s) => s.status === "online").length;
+      const newLabel = freshIds.size > 0 ? ` · ${freshIds.size} new` : "";
+      setFetchLog((prev) => [
+        {
+          at: stamp,
+          summary: `${liveJobs.length} remote jobs from ${onlineCount}/${PLATFORMS.length} APIs${newLabel}`,
+          ok: liveJobs.length > 0,
+        },
+        ...prev.slice(0, 14),
+      ]);
+
+      // Fire desktop notifications for newly arrived matches respecting each alert's delivery mode
+      if (freshIds.size > 0 && prefsRef.current.browserNotifs && prefsRef.current.push) {
+        const active = alertsRef.current.filter((a) => !a.paused && a.desktopEnabled !== false);
+        const notifiedJobIds = new Set<string>();
+        let sentCount = 0;
+
+        for (const alert of active) {
+          const matches = liveJobs.filter((j) => freshIds.has(j.id) && jobMatchesAlert(j, alert));
+          if (!matches.length) continue;
+
+          if (alert.deliveryMode === "digest") {
+            const first = matches[0];
+            const label = alert.keyword.trim() || alert.category;
+            sendBrowserNotification(
+              `${matches.length} new ${matches.length === 1 ? "match" : "matches"} for ${label}`,
+              `${first.company} · ${first.platform}${matches.length > 1 ? ` and ${matches.length - 1} more` : ""}`,
+              () => setSelected(first),
+            );
+            sentCount += 1;
+            if (sentCount >= 3) break;
+          } else {
+            for (const job of matches) {
+              if (notifiedJobIds.has(job.id)) continue;
+              notifiedJobIds.add(job.id);
+              const label = alert.keyword.trim() || alert.category;
+              sendBrowserNotification(
+                `${job.title} (${label})`,
+                `${job.company} · ${job.platform}${job.salary && job.salary !== "Salary unlisted" ? ` · ${job.salary}` : ""}`,
+                () => setSelected(job),
+              );
+              sentCount += 1;
+              if (sentCount >= 3) break;
+            }
+          }
+          if (sentCount >= 3) break;
+        }
+      }
+
+      if (force && liveJobs.length > 0) {
+        showToast(
+          freshIds.size > 0
+            ? `Synced ${liveJobs.length} remote jobs (${freshIds.size} new)`
+            : `Synced ${liveJobs.length} remote jobs from ${onlineCount} APIs`,
+        );
+      }
+
+      if (!liveJobs.length) {
+        setJobsError("No live remote listings returned. Try refreshing or search external boards below.");
+      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Could not load live jobs.";
+      const message = error instanceof Error ? error.message : "Could not load remote jobs.";
       setJobsError(message);
-      showToast(message);
+      setFetchLog((prev) => [{ at: nowTime(), summary: message, ok: false }, ...prev.slice(0, 14)]);
+      showToast(message, "error");
     } finally {
       setSyncing(false);
     }
@@ -331,316 +560,635 @@ export default function App() {
     if (!liveOn) return;
     const timer = window.setInterval(() => void loadJobs(), 15 * 60 * 1000);
     return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authStatus, liveOn]);
 
-  async function persistPrefs(next: Prefs): Promise<boolean> {
-    const previous = prefs;
+  /* Persist preferences */
+  function updatePrefs(next: Prefs) {
     setPrefs(next);
-    try {
-      if (prefsRecordId) {
-        await api("records.replace", { collection: "preferences", id: prefsRecordId, value: { ...next } });
-      } else {
-        const rec = await api("records.create", { collection: "preferences", value: { ...next }, idempotency_key: `prefs-${Date.now()}` });
-        if (rec?.id) setPrefsRecordId(rec.id);
-      }
-      return true;
-    } catch (error) {
-      setPrefs(previous);
-      showToast(error instanceof Error ? `Could not save changes: ${error.message}` : "Could not save changes. Please try again.");
-      return false;
+    saveLocalPrefs(next);
+    if (hasRemoteRecordsApi()) {
+      void (async () => {
+        try {
+          if (prefsRecordId) {
+            await remoteRecordsApi("records.replace", {
+              collection: "preferences",
+              id: prefsRecordId,
+              value: { ...next },
+            });
+          } else {
+            const rec = await remoteRecordsApi("records.create", {
+              collection: "preferences",
+              value: { ...next },
+              idempotency_key: `prefs-${Date.now()}`,
+            });
+            if (rec?.id) setPrefsRecordId(rec.id);
+          }
+        } catch {
+          // Local copy preserved
+        }
+      })();
     }
   }
 
-  async function toggleSave(job: Job): Promise<boolean> {
-    const recordId = saved[job.id];
-    if (recordId) {
-      try {
-        if (recordId !== "local") await api("records.delete", { collection: "saved_jobs", id: recordId });
-        setSaved((current) => { const next = { ...current }; delete next[job.id]; return next; });
-        showToast(`Removed ${job.title} from saved jobs`);
-        return true;
-      } catch (error) {
-        showToast(error instanceof Error ? `Could not remove saved job: ${error.message}` : "Could not remove saved job. Please try again.");
-        return false;
-      }
-      return false;
-    }
-    try {
-      const rec = await api("records.create", { collection: "saved_jobs", value: { jobId: job.id, job }, idempotency_key: `saved-${job.id}-${Date.now()}` });
-      setSaved((current) => ({ ...current, [job.id]: rec?.id ?? "local" }));
-      showToast(`Saved ${job.title} at ${job.company}`);
-      return true;
-    } catch (error) {
-      setSaved((current) => ({ ...current, [job.id]: "local" }));
-      showToast(error instanceof Error ? `Saved for this session only: ${error.message}` : "Saved for this session only; sync failed.");
-      return false;
+  async function enableBrowserNotifications() {
+    const perm = await requestBrowserNotifPermission();
+    setBrowserPermission(perm);
+    if (perm === "granted") {
+      updatePrefs({ ...prefs, browserNotifs: true });
+      showToast("Desktop notifications enabled");
+      sendBrowserNotification("JobPulse alerts active", "You'll be notified when new matching remote jobs arrive.");
+    } else if (perm === "denied") {
+      updatePrefs({ ...prefs, browserNotifs: false });
+      showToast("Notifications blocked by your browser settings.", "error");
     }
   }
 
-  async function toggleBell(job: Job) {
-    const on = prefs.bellIds.includes(job.id);
-    const ok = await persistPrefs({ ...prefs, bellIds: on ? prefs.bellIds.filter((x) => x !== job.id) : [...prefs.bellIds, job.id] });
-    if (ok) showToast(on ? `Alerts off for ${job.title}` : `You will be notified about similar roles to ${job.title}`);
+  function toggleSave(job: Job) {
+    const existing = savedMap[job.id];
+    if (existing) {
+      const next = { ...savedMap };
+      delete next[job.id];
+      setSavedMap(next);
+      saveLocalSaved(next);
+      if (hasRemoteRecordsApi() && existing.recordId !== "local") {
+        void remoteRecordsApi("records.delete", { collection: "saved_jobs", id: existing.recordId }).catch(() => {});
+      }
+      showToast(`Removed “${job.title}” from saved`);
+      return;
+    }
+    const entry: SavedEntry = { recordId: "local", savedAt: new Date().toISOString(), job };
+    const next = { ...savedMap, [job.id]: entry };
+    setSavedMap(next);
+    saveLocalSaved(next);
+    showToast(`Saved “${job.title}”`);
+    if (hasRemoteRecordsApi()) {
+      void remoteRecordsApi("records.create", {
+        collection: "saved_jobs",
+        value: { jobId: job.id, savedAt: entry.savedAt, job },
+        idempotency_key: `saved-${job.id}-${Date.now()}`,
+      })
+        .then((rec) => {
+          if (rec?.id) {
+            setSavedMap((curr) => {
+              if (!curr[job.id]) return curr;
+              const updated = { ...curr, [job.id]: { ...curr[job.id], recordId: rec.id } };
+              saveLocalSaved(updated);
+              return updated;
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  function toggleApplied(job: Job) {
+    const isApplied = prefs.appliedIds.includes(job.id);
+    const nextIds = isApplied
+      ? prefs.appliedIds.filter((id) => id !== job.id)
+      : [...prefs.appliedIds, job.id];
+    updatePrefs({ ...prefs, appliedIds: nextIds });
+    showToast(isApplied ? `Unmarked “${job.title}” as applied` : `Marked “${job.title}” as applied`);
+  }
+
+  function toggleBell(job: Job) {
+    const isOn = prefs.bellIds.includes(job.id);
+    updatePrefs({
+      ...prefs,
+      bellIds: isOn ? prefs.bellIds.filter((id) => id !== job.id) : [...prefs.bellIds, job.id],
+    });
+    showToast(isOn ? `Stopped watching ${job.category} roles` : `Watching similar ${job.category} roles`);
   }
 
   function apply(job: Job) {
-    let target: URL;
-    try { target = new URL(job.applyUrl); } catch { showToast("The original application link is unavailable."); return; }
-    const sourceHosts: Record<string, string[]> = {
-      "Remote OK": ["remoteok.com", "www.remoteok.com"],
-      "Jobicy": ["jobicy.com", "www.jobicy.com"],
-      "We Work Remotely": ["weworkremotely.com", "www.weworkremotely.com"],
-    };
-    if (target.protocol !== "https:" || !sourceHosts[job.platform]?.includes(target.hostname)) {
-      showToast("This listing does not have a verified original source link.");
+    const target = safeExternalUrl(job.applyUrl, job.platform);
+    if (!target) {
+      showToast("This listing does not have a verified source link.", "error");
       return;
     }
-    window.open(target.toString(), "_blank", "noopener,noreferrer");
-    showToast(`Opened the original ${job.platform} listing. Complete your application on that platform.`);
+    window.open(target, "_blank", "noopener,noreferrer");
+    showToast(`Opened original listing on ${job.platform}`);
   }
 
-  function refresh() {
-    if (syncing) return;
-    void loadJobs(true);
-  }
-
-  async function createAlert() {
-    if (!form.keyword.trim()) { showToast("Add a keyword for your alert"); return; }
-    const item: AlertItem = { id: `alert-${Date.now()}`, keyword: form.keyword.trim(), category: form.category, platform: form.platform, frequency: form.frequency, paused: false };
-    setAlerts((prev) => [item, ...prev]);
-    setForm({ ...form, keyword: "" });
-    showToast(`Alert created for "${item.keyword}" (${item.frequency.toLowerCase()})`);
-    try {
-      const rec = await api("records.create", {
-        collection: "alerts",
-        value: { keyword: item.keyword, category: item.category, platform: item.platform, frequency: item.frequency, paused: false },
-        idempotency_key: `alert-${item.id}`,
-      });
-      if (rec?.id) setAlerts((prev) => prev.map((a) => (a.id === item.id ? { ...a, id: rec.id, recordId: rec.id } : a)));
-    } catch { /* local only */ }
-  }
-
-  async function toggleAlertPause(a: AlertItem) {
-    const next = { ...a, paused: !a.paused };
-    try {
-      if (a.recordId) await api("records.replace", { collection: "alerts", id: a.recordId, value: { keyword: a.keyword, category: a.category, platform: a.platform, frequency: a.frequency, paused: next.paused } });
-      setAlerts((prev) => prev.map((x) => (x.id === a.id ? next : x)));
-      showToast(next.paused ? `Paused alert "${a.keyword}"` : `Resumed alert "${a.keyword}"`);
-    } catch (error) {
-      showToast(error instanceof Error ? `Could not update alert: ${error.message}` : "Could not update alert. Please try again.");
+  function copyEndpoint(url: string, name: string) {
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(url).then(
+        () => showToast(`Copied ${name} endpoint URL`),
+        () => showToast("Could not copy URL", "error"),
+      );
+    } else {
+      showToast("Clipboard unavailable", "error");
     }
   }
 
-  async function deleteAlert(a: AlertItem) {
-    if (a.recordId) await api("records.delete", { collection: "alerts", id: a.recordId });
-    setAlerts((prev) => prev.filter((x) => x.id !== a.id));
-    showToast(`Deleted alert "${a.keyword}"`);
-  }
-
-  async function togglePlatform(name: string): Promise<boolean> {
-    const off = prefs.platformsOff.includes(name);
-    const ok = await persistPrefs({ ...prefs, platformsOff: off ? prefs.platformsOff.filter((x) => x !== name) : [...prefs.platformsOff, name] });
-    if (ok) showToast(off ? `${name} reconnected` : `${name} disconnected. Its jobs are hidden.`);
-    return ok;
-  }
-
-  const unread = notifs.filter((n) => !prefs.readIds.includes(n.id)).length;
-
-  const visibleJobs = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = jobs.filter((j) => {
-      if (prefs.platformsOff.includes(j.platform)) return false;
-      if (category === "Remote" && !j.remote) return false;
-      if (category !== "All" && category !== "Remote" && j.category !== category) return false;
-      if (platformFilter !== "All Platforms" && j.platform !== platformFilter) return false;
-      if (typeFilter !== "All types" && j.type !== typeFilter) return false;
-      if (remoteOnly && !j.remote) return false;
-      if (q && !`${j.title} ${j.company} ${j.tags.join(" ")} ${j.category}`.toLowerCase().includes(q)) return false;
-      return true;
+  function resetAlertForm() {
+    setForm({
+      keyword: "",
+      category: "All",
+      platform: "All Platforms",
+      jobType: "All types",
+      minSalary: "",
+      frequency: "Instant",
+      deliveryMode: "per_posting",
+      inAppEnabled: true,
+      emailEnabled: true,
+      desktopEnabled: true,
     });
-    if (sort === "salary") return [...list].sort((a, b) => b.salarySort - a.salarySort);
-    return [...list].sort((a, b) => a.postedMins - b.postedMins);
-  }, [jobs, search, category, platformFilter, typeFilter, remoteOnly, sort, prefs]);
+  }
 
-  const stats = [
-    { label: "New Today", value: jobs.filter((j) => j.postedMins < 1440 && !prefs.platformsOff.includes(j.platform)).length },
-    { label: "Live Listings", value: jobs.filter((j) => !prefs.platformsOff.includes(j.platform)).length },
-    { label: "Saved", value: Object.keys(saved).length },
-    { label: "Active Alerts", value: alerts.filter((a) => !a.paused).length },
-    { label: "Live Job Sources", value: `${sourceStatus.filter((x) => x.status === "online" && !prefs.platformsOff.includes(x.name)).length} / ${PLATFORMS.length}` },
-  ];
+  function saveAlertForm(event?: FormEvent) {
+    event?.preventDefault();
+    const keyword = form.keyword.trim();
+    const parsedSalary = Number.parseInt(form.minSalary.trim(), 10);
+    const minSalary = Number.isFinite(parsedSalary) && parsedSalary > 0 ? parsedSalary : undefined;
+    const hasFilter =
+      Boolean(keyword) ||
+      form.category !== "All" ||
+      form.platform !== "All Platforms" ||
+      form.jobType !== "All types" ||
+      Boolean(minSalary);
+    if (!hasFilter) {
+      showToast("Enter a keyword or narrow at least one filter.", "error");
+      return;
+    }
 
-  const nav: { id: View; label: string; icon: any; badge?: number }[] = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "live", label: "Live Feed", icon: Radio, badge: unread },
-    { id: "saved", label: "Saved Jobs", icon: Bookmark, badge: Object.keys(saved).length },
-    { id: "alerts", label: "Alerts", icon: Bell, badge: alerts.filter((a) => !a.paused).length },
-    { id: "platforms", label: "Platforms / API Sources", icon: Globe },
-    { id: "settings", label: "Settings", icon: Settings },
-  ];
+    const displayLabel = keyword || (form.category !== "All" ? form.category : form.platform !== "All Platforms" ? form.platform : "Filtered jobs");
 
-  const headings: Record<View, { title: string; sub: string }> = {
-    dashboard: { title: "All Job Opportunities", sub: "Live listings from public job feeds and trusted job boards" },
-    live: { title: "Live Feed", sub: "Recently published roles from connected job sources" },
-    saved: { title: "Saved Jobs", sub: "Roles you bookmarked from the feed" },
-    alerts: { title: "Alerts", sub: "Get notified when a matching role is posted" },
-    platforms: { title: "Platforms / API Sources", sub: "Connected job platforms and sync status" },
-    settings: { title: "Settings", sub: "Notification and matching preferences" },
-  };
+    if (editingAlertId) {
+      const next = alerts.map((a) =>
+        a.id === editingAlertId
+          ? {
+              ...a,
+              keyword,
+              category: form.category,
+              platform: form.platform,
+              jobType: form.jobType,
+              minSalary,
+              frequency: form.frequency,
+              deliveryMode: form.deliveryMode,
+              inAppEnabled: form.inAppEnabled,
+              emailEnabled: form.emailEnabled,
+              desktopEnabled: form.desktopEnabled,
+            }
+          : a,
+      );
+      setAlerts(next);
+      saveLocalAlerts(next);
+      setEditingAlertId(null);
+      resetAlertForm();
+      showToast(`Updated alert “${displayLabel}”`);
+      return;
+    }
+
+    const item: AlertItem = {
+      id: `alert-${Date.now()}`,
+      keyword,
+      category: form.category,
+      platform: form.platform,
+      jobType: form.jobType,
+      minSalary,
+      frequency: form.frequency,
+      deliveryMode: form.deliveryMode,
+      inAppEnabled: form.inAppEnabled,
+      emailEnabled: form.emailEnabled,
+      desktopEnabled: form.desktopEnabled,
+      paused: false,
+      createdAt: new Date().toISOString(),
+    };
+    const next = [item, ...alerts];
+    setAlerts(next);
+    saveLocalAlerts(next);
+    resetAlertForm();
+    const count = jobs.filter((j) => jobMatchesAlert(j, item)).length;
+    showToast(`Alert added for “${displayLabel}” (${count} current ${count === 1 ? "match" : "matches"})`);
+
+    if (hasRemoteRecordsApi()) {
+      void remoteRecordsApi("records.create", {
+        collection: "alerts",
+        value: {
+          keyword: item.keyword,
+          category: item.category,
+          platform: item.platform,
+          jobType: item.jobType,
+          minSalary: item.minSalary,
+          frequency: item.frequency,
+          deliveryMode: item.deliveryMode,
+          inAppEnabled: item.inAppEnabled,
+          emailEnabled: item.emailEnabled,
+          desktopEnabled: item.desktopEnabled,
+          paused: false,
+        },
+        idempotency_key: item.id,
+      })
+        .then((rec) => {
+          if (rec?.id) {
+            setAlerts((curr) => {
+              const updated = curr.map((a) => (a.id === item.id ? { ...a, id: rec.id, recordId: rec.id } : a));
+              saveLocalAlerts(updated);
+              return updated;
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  function quickAddAlert(keyword: string, cat: string) {
+    if (alerts.some((a) => a.keyword.toLowerCase() === keyword.toLowerCase())) {
+      showToast(`Alert for “${keyword}” already exists`);
+      return;
+    }
+    const item: AlertItem = {
+      id: `alert-${Date.now()}`,
+      keyword,
+      category: cat,
+      platform: "All Platforms",
+      jobType: "All types",
+      frequency: "Instant",
+      deliveryMode: "per_posting",
+      inAppEnabled: true,
+      emailEnabled: true,
+      desktopEnabled: true,
+      paused: false,
+      createdAt: new Date().toISOString(),
+    };
+    const next = [item, ...alerts];
+    setAlerts(next);
+    saveLocalAlerts(next);
+    const count = jobs.filter((j) => jobMatchesAlert(j, item)).length;
+    showToast(`Added “${keyword}” alert (${count} ${count === 1 ? "match" : "matches"})`);
+  }
+
+  function toggleAlertPause(alert: AlertItem) {
+    const updated = { ...alert, paused: !alert.paused };
+    const next = alerts.map((a) => (a.id === alert.id ? updated : a));
+    setAlerts(next);
+    saveLocalAlerts(next);
+    const label = alert.keyword.trim() || alert.category;
+    showToast(updated.paused ? `Paused “${label}”` : `Resumed “${label}”`);
+    if (hasRemoteRecordsApi() && alert.recordId) {
+      void remoteRecordsApi("records.replace", {
+        collection: "alerts",
+        id: alert.recordId,
+        value: {
+          keyword: updated.keyword,
+          category: updated.category,
+          platform: updated.platform,
+          jobType: updated.jobType,
+          minSalary: updated.minSalary,
+          frequency: updated.frequency,
+          deliveryMode: updated.deliveryMode,
+          inAppEnabled: updated.inAppEnabled,
+          emailEnabled: updated.emailEnabled,
+          desktopEnabled: updated.desktopEnabled,
+          paused: updated.paused,
+        },
+      }).catch(() => {});
+    }
+  }
+
+  function deleteAlert(alert: AlertItem) {
+    const next = alerts.filter((a) => a.id !== alert.id);
+    setAlerts(next);
+    saveLocalAlerts(next);
+    if (editingAlertId === alert.id) {
+      setEditingAlertId(null);
+      resetAlertForm();
+    }
+    if (hasRemoteRecordsApi() && alert.recordId) {
+      void remoteRecordsApi("records.delete", { collection: "alerts", id: alert.recordId }).catch(() => {});
+    }
+    showToast(`Deleted alert “${alert.keyword.trim() || alert.category}”`);
+  }
+
+  function togglePlatform(name: string) {
+    const off = prefs.platformsOff.includes(name);
+    updatePrefs({
+      ...prefs,
+      platformsOff: off ? prefs.platformsOff.filter((p) => p !== name) : [...prefs.platformsOff, name],
+    });
+    showToast(off ? `${name} enabled` : `${name} hidden from feed`);
+  }
 
   function clearFilters() {
-    setSearch(""); setCategory("All"); setPlatformFilter("All Platforms"); setTypeFilter("All types"); setRemoteOnly(false);
+    setSearch("");
+    setCategory("All");
+    setPlatformFilter("All Sources");
+    setTypeFilter("All types");
+    setRemoteOnly(true);
+    setSavedStatusFilter("all");
   }
 
-  function JobCard({ job }: { job: Job }) {
-    const meta = PLATFORM_META[job.platform] ?? { color: "#666666", soft: "#eeeeee", fetched: 0 };
-    const isSaved = !!saved[job.id];
-    const bellOn = prefs.bellIds.includes(job.id);
-    return (
-      <article className="rise rounded-3xl bg-[var(--surface)] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.04)] ring-1 ring-[var(--line)] transition hover:shadow-[0_2px_4px_rgba(0,0,0,0.05),0_16px_40px_rgba(0,0,0,0.07)]">
-        <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-[17px] font-bold" style={{ background: meta.soft, color: meta.color }}>
-            {job.company.charAt(0)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <button type="button" onClick={() => setSelected(job)} className="min-w-0 text-left">
-                <span className="block text-[17px] font-semibold leading-snug tracking-tight [overflow-wrap:anywhere] hover:text-[var(--accent)]">{job.title}</span>
-                <span className="mt-0.5 block text-sm text-[var(--muted)] [overflow-wrap:anywhere]">{job.company}</span>
-              </button>
-              {job.match > 0 && <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)]">{job.match}% match</span>}
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-[var(--muted)]">
-              <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: meta.soft, color: meta.color }}>{job.platform} ↗</a>
-              <span className="inline-flex items-center gap-1"><MapPin size={13} />{job.location}</span>
-              <span className="inline-flex items-center gap-1"><Briefcase size={13} />{job.type}</span>
-              <span className="inline-flex items-center gap-1"><Clock size={13} />{postedLabel(job.postedMins)}</span>
-              <span className="font-semibold text-[var(--ink)]">{job.salary}</span>
-            </div>
-            <p className="mt-2.5 text-sm leading-relaxed text-[var(--muted)]">{job.desc}</p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {job.tags.map((t) => (
-                <button key={t} type="button" onClick={() => setSearch(t)} className="rounded-full bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--muted)] ring-1 ring-[var(--line)] transition hover:text-[var(--accent)]">{t}</button>
-              ))}
-            </div>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              {job.applyUrl && <button type="button" onClick={() => apply(job)} className="rounded-full bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--accent)]">
-                Apply now ↗
-              </button>}
-              <button type="button" onClick={() => isSaved ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${job.title}” at ${job.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: async () => { if (!(await toggleSave(job))) throw new Error("Could not remove the saved job. Please try again."); } }) : void toggleSave(job)} aria-pressed={isSaved} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition ${isSaved ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "text-[var(--ink)] ring-[var(--line)] hover:ring-[var(--accent)]"}`}>
-                <Bookmark size={15} fill={isSaved ? "currentColor" : "none"} />{isSaved ? "Saved" : "Save"}
-              </button>
-              <button type="button" onClick={() => toggleBell(job)} aria-pressed={bellOn} aria-label={`Job alerts for ${job.title}`} className={`inline-flex h-9 w-9 items-center justify-center rounded-full ring-1 transition ${bellOn ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "text-[var(--muted)] ring-[var(--line)] hover:text-[var(--accent)]"}`}>
-                <Bell size={16} fill={bellOn ? "currentColor" : "none"} />
-              </button>
-              <span className="ml-auto hidden text-xs text-[var(--faint)] sm:inline">Fetched via API · {job.platform}</span>
-            </div>
-          </div>
-        </div>
-      </article>
-    );
-  }
+  /* Derived data */
+  const notifications = useMemo(
+    () => (prefs.push ? buildNotifications(jobs, alerts, prefs, newJobIds) : []),
+    [jobs, alerts, prefs, newJobIds],
+  );
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !prefs.readIds.includes(n.id)).length,
+    [notifications, prefs.readIds],
+  );
 
-  function FilterBar() {
+  const activeAlerts = useMemo(() => alerts.filter((a) => !a.paused), [alerts]);
+  const savedIds = useMemo(() => new Set(Object.keys(savedMap)), [savedMap]);
+  const appliedIds = useMemo(() => new Set(prefs.appliedIds), [prefs.appliedIds]);
+  const bellIds = useMemo(() => new Set(prefs.bellIds), [prefs.bellIds]);
+
+  const alertMatchByJobId = useMemo(() => {
+    const map: Record<string, string> = {};
+    if (!activeAlerts.length) return map;
+    for (const job of jobs) {
+      const hit = activeAlerts.find((a) => jobMatchesAlert(job, a));
+      if (hit) map[job.id] = hit.keyword;
+    }
+    return map;
+  }, [jobs, activeAlerts]);
+
+  const draftMatchPreview = useMemo(() => {
+    const kw = form.keyword.trim();
+    const parsedSalary = Number.parseInt(form.minSalary.trim(), 10);
+    const minSalary = Number.isFinite(parsedSalary) && parsedSalary > 0 ? parsedSalary : undefined;
+    const hasFilter =
+      Boolean(kw) ||
+      form.category !== "All" ||
+      form.platform !== "All Platforms" ||
+      form.jobType !== "All types" ||
+      Boolean(minSalary);
+    if (!hasFilter) return null;
+    const draft: AlertItem = {
+      id: "draft",
+      keyword: kw,
+      category: form.category,
+      platform: form.platform,
+      jobType: form.jobType,
+      minSalary,
+      frequency: form.frequency,
+      deliveryMode: form.deliveryMode,
+      paused: false,
+    };
+    return jobs.filter((j) => jobMatchesAlert(j, draft)).length;
+  }, [jobs, form]);
+
+  const filterList = (source: Job[]) => {
+    const q = search.trim().toLowerCase();
+    const filtered = source.filter((j) => {
+      if (view !== "saved" && prefs.platformsOff.includes(j.platform)) return false;
+      if (category !== "All" && j.category !== category) return false;
+      if (platformFilter !== "All Sources" && j.platform !== platformFilter) return false;
+      if (typeFilter !== "All types" && j.type !== typeFilter) return false;
+      if (remoteOnly && !j.remote) return false;
+      if (q && !`${j.title} ${j.company} ${j.tags.join(" ")} ${j.category} ${j.location} ${j.platform}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+    return sort === "salary"
+      ? [...filtered].sort((a, b) => b.salarySort - a.salarySort)
+      : [...filtered].sort((a, b) => a.postedMins - b.postedMins);
+  };
+
+  const dashboardJobs = useMemo(
+    () => filterList(jobs),
+    [jobs, search, category, platformFilter, typeFilter, remoteOnly, sort, prefs.platformsOff, view],
+  );
+  const allSavedEntries = useMemo(
+    () => Object.values(savedMap).sort((a, b) => (a.savedAt < b.savedAt ? 1 : -1)),
+    [savedMap],
+  );
+  const savedJobs = useMemo(() => {
+    const base = filterList(allSavedEntries.map((e) => e.job));
+    if (savedStatusFilter === "applied") return base.filter((j) => appliedIds.has(j.id));
+    if (savedStatusFilter === "pending") return base.filter((j) => !appliedIds.has(j.id));
+    return base;
+  }, [allSavedEntries, savedStatusFilter, appliedIds, search, category, platformFilter, typeFilter, remoteOnly, sort, prefs.platformsOff, view]);
+
+  const activeJobsCount = useMemo(
+    () => jobs.filter((j) => !prefs.platformsOff.includes(j.platform)).length,
+    [jobs, prefs.platformsOff],
+  );
+  const newTodayCount = useMemo(
+    () => jobs.filter((j) => j.postedMins <= 1440 && !prefs.platformsOff.includes(j.platform)).length,
+    [jobs, prefs.platformsOff],
+  );
+  const onlineSourcesCount = useMemo(
+    () => sourceStatus.filter((s) => s.status === "online" && !prefs.platformsOff.includes(s.name)).length,
+    [sourceStatus, prefs.platformsOff],
+  );
+
+  const hasActiveFilters = Boolean(
+    search.trim() || category !== "All" || platformFilter !== "All Sources" || typeFilter !== "All types",
+  );
+
+  const handleSelectNotif = (notif: Notif) => {
+    if (!prefs.readIds.includes(notif.id)) {
+      updatePrefs({ ...prefs, readIds: [...prefs.readIds, notif.id] });
+    }
+    const found = jobs.find((j) => j.id === notif.jobId) ?? savedMap[notif.jobId]?.job;
+    if (found) {
+      setSelected(found);
+      setNotifOpen(false);
+    }
+  };
+
+  const handleDismissNotif = (notif: Notif) => {
+    updatePrefs({
+      ...prefs,
+      dismissedNotifIds: Array.from(new Set([...(prefs.dismissedNotifIds ?? []), notif.id])),
+    });
+  };
+
+  const handleClearAllNotifs = () => {
+    updatePrefs({
+      ...prefs,
+      dismissedNotifIds: Array.from(
+        new Set([...(prefs.dismissedNotifIds ?? []), ...notifications.map((n) => n.id)]),
+      ),
+    });
+    showToast("Cleared all notifications");
+  };
+
+  const handleSaveToggle = (job: Job) => {
+    if (savedMap[job.id]) {
+      setConfirmation({
+        title: "Remove saved job?",
+        message: `Remove “${job.title}” at ${job.company} from your saved list?`,
+        confirmLabel: "Remove",
+        destructive: true,
+        onConfirm: () => toggleSave(job),
+      });
+    } else {
+      toggleSave(job);
+    }
+  };
+
+  const navBadges: Partial<Record<View, number>> = {
+    live: unreadCount,
+    saved: allSavedEntries.length,
+    alerts: activeAlerts.length,
+  };
+
+  function renderLayoutToggle() {
     return (
-      <div className="space-y-3">
-        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          {CATEGORIES.map((c) => (
-            <button key={c} type="button" onClick={() => setCategory(c)} className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-medium transition ${category === c ? "bg-[var(--ink)] text-white" : "bg-[var(--surface)] text-[var(--muted)] ring-1 ring-[var(--line)] hover:text-[var(--ink)]"}`}>{c}</button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Platform" value={platformFilter} onChange={(e) => setPlatformFilter(e.target.value)} className="rounded-full bg-[var(--surface)] px-3.5 py-2 text-sm font-medium ring-1 ring-[var(--line)] outline-none">
-            {["All Platforms", ...PLATFORMS].map((p) => <option key={p}>{p}</option>)}
-          </select>
-          <select aria-label="Job type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="rounded-full bg-[var(--surface)] px-3.5 py-2 text-sm font-medium ring-1 ring-[var(--line)] outline-none">
-            {TYPES.map((t) => <option key={t}>{t}</option>)}
-          </select>
-          <select aria-label="Sort jobs" value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-full bg-[var(--surface)] px-3.5 py-2 text-sm font-medium ring-1 ring-[var(--line)] outline-none">
-            <option value="newest">Sort: Newest</option>
-            <option value="salary">Sort: Highest Salary</option>
-          </select>
-          <button type="button" onClick={() => setRemoteOnly(!remoteOnly)} aria-pressed={remoteOnly} className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium ring-1 transition ${remoteOnly ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "bg-[var(--surface)] text-[var(--muted)] ring-[var(--line)]"}`}>
-            <span className={`h-2 w-2 rounded-full ${remoteOnly ? "bg-[var(--accent)]" : "bg-[var(--line)]"}`} />Remote only
-          </button>
-          {(search || category !== "All" || platformFilter !== "All Platforms" || typeFilter !== "All types" || remoteOnly) && (
-            <button type="button" onClick={clearFilters} className="rounded-full px-3 py-2 text-sm font-medium text-[var(--accent)]">Clear filters</button>
-          )}
-        </div>
+      <div
+        className="inline-flex rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5"
+        role="group"
+        aria-label="Layout mode"
+      >
+        <button
+          type="button"
+          aria-pressed={layoutMode === "timeline"}
+          onClick={() => setLayoutMode("timeline")}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors ${
+            layoutMode === "timeline"
+              ? "bg-[var(--ink)] text-white"
+              : "text-[var(--muted)] hover:text-[var(--ink)]"
+          }`}
+        >
+          <TimelineIcon size="xs" />
+          Timeline
+        </button>
+        <button
+          type="button"
+          aria-pressed={layoutMode === "list"}
+          onClick={() => setLayoutMode("list")}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors ${
+            layoutMode === "list"
+              ? "bg-[var(--ink)] text-white"
+              : "text-[var(--muted)] hover:text-[var(--ink)]"
+          }`}
+        >
+          <ListIcon size="xs" />
+          List
+        </button>
       </div>
     );
   }
 
-  function JobFeed({ list }: { list: Job[] }) {
-    if (syncing) {
-      return (
-        <div className="space-y-3" aria-label="Syncing jobs">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--line)]">
-              <div className="flex gap-4"><div className="shimmer h-12 w-12 rounded-2xl" /><div className="flex-1 space-y-2.5"><div className="shimmer h-4 w-2/5 rounded-full" /><div className="shimmer h-3 w-3/5 rounded-full" /><div className="shimmer h-3 w-4/5 rounded-full" /></div></div>
-            </div>
-          ))}
-          <p className="pt-1 text-center text-sm text-[var(--muted)]">Fetching latest roles from connected platforms...</p>
-        </div>
-      );
-    }
+  function renderJobCollection(
+    list: Job[],
+    mode: "timeline" | "list",
+    emptyTitle: string,
+    emptyDesc: string,
+    showReset = true,
+  ) {
+    if (syncing && !list.length) return <SkeletonList count={6} />;
     if (!list.length) {
       return (
-        <div className="rounded-3xl bg-[var(--surface)] px-6 py-14 text-center ring-1 ring-[var(--line)]">
-          <p className="text-[17px] font-semibold">No jobs match these filters</p>
-          <button type="button" onClick={clearFilters} className="mt-4 rounded-full bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-white">Clear filters</button>
-        </div>
+        <EmptyState
+          icon={<SearchIcon size="md" />}
+          title={emptyTitle}
+          description={emptyDesc}
+          action={
+            showReset && hasActiveFilters ? (
+              <Button variant="secondary" size="sm" onClick={clearFilters}>
+                Reset filters
+              </Button>
+            ) : undefined
+          }
+        />
       );
     }
-    return <div className="space-y-3">{list.map((j) => <JobCard key={j.id} job={j} />)}</div>;
+
+    const slice = list.slice(0, visibleCount);
+    const remaining = list.length - slice.length;
+
+    return (
+      <div className="space-y-4">
+        {mode === "timeline" ? (
+          <JobTimeline
+            jobs={slice}
+            savedIds={savedIds}
+            appliedIds={appliedIds}
+            bellIds={bellIds}
+            newJobIds={newJobIds}
+            alertMatchByJobId={alertMatchByJobId}
+            onOpen={setSelected}
+            onApply={apply}
+            onToggleSave={handleSaveToggle}
+            onToggleApplied={toggleApplied}
+            onToggleBell={toggleBell}
+            onTagClick={(tag) => {
+              setSearch(tag);
+              if (view !== "dashboard" && view !== "live" && view !== "saved") setView("dashboard");
+            }}
+          />
+        ) : (
+          <div className="divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+            {slice.map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                isSaved={savedIds.has(job.id)}
+                isApplied={appliedIds.has(job.id)}
+                bellOn={bellIds.has(job.id)}
+                isNew={newJobIds.has(job.id)}
+                alertMatch={alertMatchByJobId[job.id]}
+                onOpen={setSelected}
+                onApply={apply}
+                onToggleSave={handleSaveToggle}
+                onToggleApplied={toggleApplied}
+                onToggleBell={toggleBell}
+                onTagClick={(tag) => {
+                  setSearch(tag);
+                  if (view !== "dashboard" && view !== "live" && view !== "saved") setView("dashboard");
+                }}
+              />
+            ))}
+          </div>
+        )}
+
+        {remaining > 0 && (
+          <div className="flex justify-center pt-1">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+            >
+              Show more ({remaining} remaining)
+            </Button>
+          </div>
+        )}
+      </div>
+    );
   }
 
-  const savedList = visibleJobs.filter((j) => saved[j.id]);
-  const allSavedList = jobs.filter((j) => saved[j.id] && !prefs.platformsOff.includes(j.platform));
-
-  const authLoading = authStatus === "checking" || loginBusy;
-
+  /* ---------- Auth Screen ---------- */
   if (authStatus !== "signed-in") {
     return (
-      <main
-        className="flex min-h-screen items-center justify-center bg-[#fafafa] px-5 py-12 text-[#171717]"
-        style={{ paddingTop: "max(3rem, var(--safe-area-inset-top))", paddingBottom: "max(3rem, env(safe-area-inset-bottom))" }}
-      >
-        <section className="w-full max-w-[400px]">
-          <div className="mb-9 flex items-center justify-center gap-2.5" aria-label="JobPulse">
-            <span className={`brand-mark flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#171717] text-white ${authLoading ? "brand-mark-loading" : ""}`} aria-hidden="true">
-              <Zap size={19} fill="currentColor" />
-            </span>
-            <span className={`brand-title text-[21px] font-semibold tracking-[-0.7px] ${authLoading ? "brand-title-loading" : ""}`}>JobPulse</span>
+      <main className="flex min-h-screen items-center justify-center bg-[var(--bg)] px-5 py-12 text-[var(--ink)]">
+        <section className="w-full max-w-[380px]">
+          <div className="mb-8 flex items-center justify-center gap-2.5">
+            <BrandMark size={30} className={authStatus === "checking" || loginBusy ? "brand-pulse" : ""} />
+            <span className="text-[19px] font-semibold tracking-tight">JobPulse</span>
           </div>
 
-          <div className="rounded-2xl border border-[#e5e5e5] bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.035)] sm:p-8">
+          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-7">
             {authStatus === "checking" ? (
-              <div className="py-5 text-center">
-                <span className="login-loader mx-auto mb-3 block" aria-hidden="true" />
-                <p className="text-[15px] font-medium text-[#525252]" role="status">Checking your sign-in...</p>
+              <div className="py-6 text-center">
+                <RefreshIcon size="lg" className="mx-auto animate-spin text-[var(--faint)]" />
+                <p className="mt-3 text-[13px] text-[var(--muted)]" role="status">
+                  Checking session...
+                </p>
               </div>
             ) : authStatus === "error" ? (
               <div>
-                <h1 className="text-[21px] font-semibold tracking-[-0.6px]">Sign-in unavailable</h1>
-                <p className="mt-2 text-sm leading-6 text-[#737373]">{loginError}</p>
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="mt-6 w-full rounded-lg bg-[#171717] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#333333] focus:outline-none focus:ring-2 focus:ring-[#a3a3a3] focus:ring-offset-2"
-                >
-                  Try again
-                </button>
+                <h1 className="text-[18px] font-semibold tracking-tight">Sign-in unavailable</h1>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--muted)]">{loginError}</p>
+                <Button variant="primary" size="md" className="mt-5 w-full" onClick={() => window.location.reload()}>
+                  Retry
+                </Button>
               </div>
             ) : (
               <>
-                <div className="mb-7 text-center">
-                  <h1 className="text-[23px] font-semibold tracking-[-0.8px]">Log in to JobPulse</h1>
-                  <p className="mt-2 text-sm leading-5 text-[#737373]">Welcome back. Enter your admin credentials to continue.</p>
+                <div className="mb-6">
+                  <h1 className="text-[19px] font-semibold tracking-tight">Sign in</h1>
+                  <p className="mt-1 text-[13px] text-[var(--muted)]">
+                    Enter your credentials to open JobPulse.
+                  </p>
                 </div>
 
-                <form className="space-y-5" onSubmit={submitLogin}>
-                  <label className="block text-[13px] font-medium text-[#262626]" htmlFor="admin-email">
+                <form className="space-y-4" onSubmit={submitLogin}>
+                  <label className="block text-[13px] font-medium text-[var(--ink)]" htmlFor="admin-email">
                     Email
                     <input
                       id="admin-email"
@@ -649,13 +1197,13 @@ export default function App() {
                       required
                       maxLength={320}
                       value={loginEmail}
-                      onChange={(event) => setLoginEmail(event.target.value)}
+                      onChange={(e) => setLoginEmail(e.target.value)}
                       placeholder="you@company.com"
-                      className="mt-2 w-full rounded-lg border border-[#d4d4d4] bg-white px-3.5 py-3 text-[14px] text-[#171717] outline-none transition placeholder:text-[#a3a3a3] hover:border-[#a3a3a3] focus:border-[#525252] focus:ring-2 focus:ring-[#171717]/10"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[14px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--faint)] focus:border-[var(--ink)]"
                     />
                   </label>
 
-                  <label className="block text-[13px] font-medium text-[#262626]" htmlFor="admin-password">
+                  <label className="block text-[13px] font-medium text-[var(--ink)]" htmlFor="admin-password">
                     Password
                     <input
                       id="admin-password"
@@ -664,451 +1212,1318 @@ export default function App() {
                       required
                       maxLength={1024}
                       value={loginPassword}
-                      onChange={(event) => setLoginPassword(event.target.value)}
+                      onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="mt-2 w-full rounded-lg border border-[#d4d4d4] bg-white px-3.5 py-3 text-[14px] text-[#171717] outline-none transition placeholder:text-[#a3a3a3] hover:border-[#a3a3a3] focus:border-[#525252] focus:ring-2 focus:ring-[#171717]/10"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[14px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--faint)] focus:border-[var(--ink)]"
                     />
                   </label>
 
-                  <div className="flex justify-center py-1" aria-label="Security verification">
-                    <div ref={turnstileContainer} />
-                  </div>
-                  {turnstileStatus === "loading" && (
-                    <p className="text-center text-xs text-[#737373]" role="status">Loading security verification...</p>
+                  {authConfigured && (
+                    <>
+                      <div className="flex justify-center py-1" aria-label="Security verification">
+                        <div ref={turnstileContainer} />
+                      </div>
+                      {turnstileStatus === "loading" && (
+                        <p className="text-center text-[12px] text-[var(--faint)]" role="status">
+                          Loading verification...
+                        </p>
+                      )}
+                    </>
                   )}
+
                   {loginError && (
-                    <p className="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3.5 py-3 text-[13px] leading-5 text-[#b91c1c]" role="alert">{loginError}</p>
+                    <p
+                      className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-[var(--danger)]"
+                      role="alert"
+                    >
+                      {loginError}
+                    </p>
                   )}
-                  <button
+
+                  <Button
                     type="submit"
-                    disabled={loginBusy || !turnstileToken}
-                    className="w-full rounded-lg bg-[#171717] px-4 py-3 text-[14px] font-semibold text-white transition hover:bg-[#333333] focus:outline-none focus:ring-2 focus:ring-[#a3a3a3] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
+                    variant="primary"
+                    size="md"
+                    disabled={loginBusy || (authConfigured && !turnstileToken)}
+                    className="w-full"
                   >
-                    {loginBusy ? "Signing in..." : "Log in"}
-                  </button>
+                    {loginBusy ? "Signing in..." : "Sign in"}
+                  </Button>
                 </form>
               </>
             )}
           </div>
-
-          <p className="mt-6 text-center text-[12px] leading-5 text-[#a3a3a3]">
-            Secure administrator access · Protected by Cloudflare
-          </p>
         </section>
       </main>
     );
   }
 
+  /* ---------- Main Workspace ---------- */
   return (
-    <div data-safe-area-inset-root className="min-h-screen overflow-x-clip bg-[var(--bg)] text-[var(--ink)]" style={{ boxSizing: "border-box", paddingTop: "var(--safe-area-inset-top)" }}>
-      <div className="mx-auto flex min-h-screen w-full max-w-[1440px]">
-        {/* Sidebar */}
-        <aside className="sticky hidden w-[248px] shrink-0 flex-col px-4 py-6 xl:flex" data-safe-area-sticky-top style={{ top: "var(--safe-area-inset-top)", height: "calc(100dvh - var(--safe-area-inset-top))" }}>
-          <div className="flex items-center gap-2.5 px-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-white"><Zap size={18} fill="currentColor" /></span>
-            <span className="text-[19px] font-bold tracking-tight">JobPulse</span>
-          </div>
-          <nav className="mt-8 space-y-1">
-            {nav.map((n) => (
-              <button key={n.id} type="button" onClick={() => setView(n.id)} className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-[15px] font-medium transition ${view === n.id ? "bg-[var(--surface)] shadow-sm ring-1 ring-[var(--line)]" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}>
-                <n.icon size={18} className={view === n.id ? "text-[var(--accent)]" : ""} />
-                <span className="flex-1">{n.label}</span>
-                {!!n.badge && <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-bold text-[var(--accent)]">{n.badge}</span>}
-              </button>
-            ))}
-          </nav>
-          <div className="mt-auto rounded-3xl bg-[var(--surface)] p-4 ring-1 ring-[var(--line)]">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <span className={`h-2.5 w-2.5 rounded-full ${liveOn ? "live-dot bg-[var(--green)]" : "bg-[var(--faint)]"}`} />
-              {liveOn ? "Live feed on" : "Live feed paused"}
-            </div>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--muted)]">Last synced {lastSync} across {PLATFORMS.length - prefs.platformsOff.length} platforms.</p>
-            <button type="button" onClick={() => setLiveOn(!liveOn)} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold ring-1 ring-[var(--line)]">
-              {liveOn ? <Pause size={14} /> : <Play size={14} />}{liveOn ? "Pause" : "Resume"}
-            </button>
-          </div>
-        </aside>
+    <div className="flex min-h-screen bg-[var(--bg)] text-[var(--ink)]">
+      {/* Desktop Sidebar */}
+      <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--surface)] px-3 py-5 lg:flex">
+        <button
+          type="button"
+          onClick={() => setView("dashboard")}
+          className="flex items-center gap-2.5 px-2.5 text-left"
+        >
+          <BrandMark size={26} />
+          <span className="whitespace-nowrap text-[16px] font-semibold tracking-tight text-[var(--ink)]">
+            JobPulse
+          </span>
+        </button>
 
-        {/* Main column */}
-        <div className="min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pt-6 xl:pb-16">
-          {/* Top bar */}
-          <header className="sticky z-30 -mx-1 bg-[var(--bg)]/85 px-1 py-2 backdrop-blur-xl" data-safe-area-sticky-top style={{ top: "var(--safe-area-inset-top)" }}>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-white xl:hidden"><Zap size={17} fill="currentColor" /></span>
-              <label className="relative min-w-0 flex-1 sm:max-w-md">
-                <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--faint)]" />
-                <input value={search} onChange={(e) => { setSearch(e.target.value); if (view !== "dashboard" && view !== "live" && view !== "saved") setView("dashboard"); }} placeholder="Search title, company or skill" className="w-full rounded-full bg-[var(--surface)] py-2.5 pl-10 pr-4 text-[15px] shadow-sm ring-1 ring-[var(--line)] outline-none placeholder:text-[var(--faint)] focus:ring-2 focus:ring-[var(--accent)]" />
-              </label>
-              <span className="ml-auto hidden items-center gap-2 rounded-full bg-[var(--surface)] px-3.5 py-2 text-[13px] font-semibold ring-1 ring-[var(--line)] md:inline-flex">
-                <span className={`h-2 w-2 rounded-full ${liveOn ? "live-dot bg-[var(--green)]" : "bg-[var(--faint)]"}`} />
-                API Connected · {liveOn ? "Live" : "Paused"}
+        <nav aria-label="Sidebar navigation" className="mt-7 space-y-0.5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = view === item.id;
+            const badge = navBadges[item.id] ?? 0;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setView(item.id)}
+                aria-current={active ? "page" : undefined}
+                className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors duration-150 ${
+                  active
+                    ? "bg-[var(--surface-subtle)] text-[var(--ink)]"
+                    : "text-[var(--muted)] hover:bg-[var(--surface-subtle)]/60 hover:text-[var(--ink)]"
+                }`}
+              >
+                <Icon size="sm" strokeWidth={active ? 1.85 : 1.55} />
+                <span className="flex-1 truncate">{item.label}</span>
+                {badge > 0 && (
+                  <span className="font-mono text-[11px] text-[var(--faint)] tabular-nums">
+                    {badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="mt-auto border-t border-[var(--line)] px-2.5 pt-4">
+          <div className="flex items-center justify-between gap-2 text-[12px]">
+            <span className="font-medium text-[var(--ink)]">
+              {liveOn ? "Auto-refresh on" : "Auto-refresh off"}
+            </span>
+            <Switch
+              checked={liveOn}
+              label="Toggle automatic 15-minute feed refresh"
+              onChange={() => setLiveOn((v) => !v)}
+            />
+          </div>
+          <p className="mt-1.5 font-mono text-[11px] text-[var(--faint)] tabular-nums">
+            Synced {lastSync} · {onlineSourcesCount}/{PLATFORMS.length} APIs
+          </p>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Compact Top Bar */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--surface)]/95 px-4 backdrop-blur-md sm:gap-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setView("dashboard")}
+              className="flex shrink-0 items-center gap-2 lg:hidden"
+              aria-label="JobPulse home"
+            >
+              <BrandMark size={24} />
+              <span className="hidden text-[14px] font-semibold tracking-tight text-[var(--ink)] sm:inline lg:hidden">
+                JobPulse
               </span>
-              <button type="button" onClick={refresh} aria-label="Refresh jobs" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] shadow-sm ring-1 ring-[var(--line)] transition hover:text-[var(--accent)] sm:h-10 sm:w-10">
-                <RefreshCw size={17} className={syncing ? "animate-spin" : ""} />
-              </button>
-              <button type="button" onClick={() => setNotifOpen(true)} aria-label="Open notifications" className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] shadow-sm ring-1 ring-[var(--line)] transition hover:text-[var(--accent)] sm:h-10 sm:w-10">
-                <Bell size={17} />
-                {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[11px] font-bold text-white">{unread}</span>}
-              </button>
-              <button type="button" onClick={() => setView("settings")} aria-label="Your profile and settings" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[13px] font-bold text-white sm:h-10 sm:w-10">JP</button>
-            </div>
-          </header>
-
-          {/* Heading */}
-          <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-[clamp(28px,5vw,40px)] font-bold leading-tight tracking-tight">{headings[view].title}</h1>
-              <p className="mt-1 text-[15px] text-[var(--muted)]">{headings[view].sub} · Synced {lastSync}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={refresh} disabled={syncing} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60">
-                <RefreshCw size={15} className={syncing ? "animate-spin" : ""} />Refresh live jobs
-              </button>
-              <button type="button" onClick={() => setLiveOn(!liveOn)} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold ring-1 ring-[var(--line)]">
-                {liveOn ? <Pause size={15} /> : <Play size={15} />}{liveOn ? "Pause live" : "Play live"}
-              </button>
-            </div>
+            </button>
+            <span aria-hidden="true" className="hidden text-[var(--line-strong)] sm:inline lg:hidden">/</span>
+            <span className="truncate whitespace-nowrap text-[14px] font-semibold text-[var(--ink)]">
+              {NAV_ITEMS.find((n) => n.id === view)?.label}
+            </span>
           </div>
 
-          {(view === "dashboard" || view === "live") && (
-            <>
-              <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" aria-label="Job stats">
-                {stats.map((s) => (
-                  <div key={s.label} className="last:col-span-2 rounded-3xl bg-[var(--surface)] p-4 shadow-sm ring-1 ring-[var(--line)] sm:last:col-span-1">
-                    <p className="text-[clamp(24px,4vw,32px)] font-bold leading-none tracking-tight">{s.value}</p>
-                    <p className="mt-2 text-[13px] font-medium text-[var(--muted)]">{s.label}</p>
-                  </div>
-                ))}
-              </section>
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+            <label className="relative hidden w-full max-w-xs sm:block md:max-w-sm">
+              <SearchIcon
+                size="sm"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--faint)]"
+              />
+              <input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  if (view !== "dashboard" && view !== "live" && view !== "saved") {
+                    setView("dashboard");
+                  }
+                }}
+                placeholder="Search remote roles, skills, platforms..."
+                aria-label="Search jobs"
+                className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] pl-9 pr-3 text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--faint)] focus:border-[var(--ink)] focus:bg-[var(--surface)]"
+              />
+            </label>
 
-              {view === "live" && (
-                <section className="mt-4 rounded-3xl bg-[var(--ink)] p-5 text-white">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Activity size={18} className="text-emerald-300" />
-                    <h2 className="text-[17px] font-semibold">API fetch activity</h2>
-                    <span className="ml-auto text-[13px] text-white/60">{liveOn ? "Refreshes every 15 minutes" : "Automatic refresh is paused"}</span>
-                  </div>
-                  <ul className="mt-3 space-y-1.5 text-sm text-white/80">
-                    {fetchLog.slice(0, 4).map((line, i) => <li key={`${line}-${i}`} className="[overflow-wrap:anywhere]">{line}</li>)}
-                  </ul>
-                </section>
+            <IconButton
+              label="Refresh all remote job feeds"
+              disabled={syncing}
+              onClick={() => void loadJobs(true)}
+            >
+              <RefreshIcon size="sm" className={syncing ? "animate-spin" : ""} />
+            </IconButton>
+
+            <div className="relative">
+              <IconButton label="Open notifications" onClick={() => setNotifOpen(true)}>
+                <BellIcon size="sm" />
+              </IconButton>
+              {unreadCount > 0 && (
+                <span
+                  aria-label={`${unreadCount} unread notifications`}
+                  className="pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--ink)] px-1 font-mono text-[10px] font-medium text-white tabular-nums"
+                >
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
               )}
-
-              <div className="mt-6"><FilterBar /></div>
-              <section className="mt-5 rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-[var(--line)]" aria-label="Search more job boards">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h2 className="font-semibold tracking-tight">Search more job boards</h2>
-                    <p className="mt-1 text-sm text-[var(--muted)]">Open matching searches on external platforms. These are search links, not connected feeds.</p>
-                  </div>
-                  <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)]">18 destinations</span>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {EXTERNAL_JOB_BOARDS.map((board) => {
-                    const term = search.trim() || (category !== "All" ? category : "remote jobs");
-                    return <a key={board.name} href={board.url(term)} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold ring-1 ring-[var(--line)] transition hover:text-[var(--accent)]">{board.name} ↗</a>;
-                  })}
-                </div>
-              </section>
-              <p className="mb-3 mt-5 text-sm text-[var(--muted)]">Showing {visibleJobs.length} of {jobs.length} verified live listings</p>
-              {jobsError && <p className="mb-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{jobsError}</p>}
-              <JobFeed list={visibleJobs} />
-            </>
-          )}
-
-          {view === "saved" && (
-            <div className="mt-6">
-              <div className="mb-5"><FilterBar /></div>
-              {allSavedList.length === 0 ? (
-                <div className="rounded-3xl bg-[var(--surface)] px-6 py-14 text-center ring-1 ring-[var(--line)]">
-                  <p className="text-[17px] font-semibold">No saved jobs yet</p>
-                  <button type="button" onClick={() => setView("dashboard")} className="mt-4 rounded-full bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-white">Browse jobs</button>
-                </div>
-              ) : <JobFeed list={savedList} />}
             </div>
-          )}
+          </div>
+        </header>
 
-          {view === "alerts" && (
-            <div className="mt-6 grid gap-4 xl:grid-cols-[380px_1fr]">
-              <section className="h-fit rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)]">
-                <h2 className="text-[19px] font-semibold tracking-tight">Create alert</h2>
-                <label className="mt-4 block text-sm font-medium">Keyword
-                  <input value={form.keyword} onChange={(e) => setForm({ ...form, keyword: e.target.value })} placeholder="e.g. Klaviyo, Affiliate Manager" className="mt-1.5 w-full rounded-2xl bg-[var(--bg)] px-4 py-3 text-[15px] ring-1 ring-[var(--line)] outline-none focus:ring-2 focus:ring-[var(--accent)]" />
-                </label>
-                <label className="mt-3 block text-sm font-medium">Category
-                  <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="mt-1.5 w-full rounded-2xl bg-[var(--bg)] px-4 py-3 text-[15px] ring-1 ring-[var(--line)] outline-none">
-                    {CATEGORIES.slice(1).map((c) => <option key={c}>{c}</option>)}
-                  </select>
-                </label>
-                <label className="mt-3 block text-sm font-medium">Platform
-                  <select value={form.platform} onChange={(e) => setForm({ ...form, platform: e.target.value })} className="mt-1.5 w-full rounded-2xl bg-[var(--bg)] px-4 py-3 text-[15px] ring-1 ring-[var(--line)] outline-none">
-                    {["All Platforms", ...PLATFORMS].map((p) => <option key={p}>{p}</option>)}
-                  </select>
-                </label>
-                <div className="mt-4">
-                  <p className="text-sm font-medium">Frequency</p>
-                  <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-full bg-[var(--bg)] p-1 ring-1 ring-[var(--line)]">
-                    {["Instant", "Daily", "Weekly"].map((f) => (
-                      <button key={f} type="button" onClick={() => setForm({ ...form, frequency: f })} className={`rounded-full py-2 text-sm font-semibold transition ${form.frequency === f ? "bg-[var(--surface)] shadow-sm" : "text-[var(--muted)]"}`}>{f}</button>
-                    ))}
-                  </div>
-                </div>
-                <button type="button" onClick={createAlert} className="mt-5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] py-3 text-[15px] font-semibold text-white transition hover:opacity-90">
-                  <Plus size={16} />Create Alert
-                </button>
-              </section>
-              <section className="space-y-3">
-                {alerts.length === 0 && (
-                  <div className="rounded-3xl bg-[var(--surface)] px-6 py-14 text-center ring-1 ring-[var(--line)]">
-                    <p className="text-[17px] font-semibold">No alerts yet</p>
-                  </div>
-                )}
-                {alerts.map((a) => (
-                  <article key={a.id} className="flex flex-wrap items-center gap-3 rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)]">
-                    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${a.paused ? "bg-[var(--bg)] text-[var(--faint)]" : "bg-[var(--accent-soft)] text-[var(--accent)]"}`}><Bell size={19} /></span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold [overflow-wrap:anywhere]">{a.keyword}</p>
-                      <p className="mt-0.5 text-sm text-[var(--muted)] [overflow-wrap:anywhere]">{a.category} · {a.platform} · {a.frequency}{a.paused ? " · Paused" : ""}</p>
-                    </div>
-                    <button type="button" onClick={() => { setSearch(a.keyword); setView("dashboard"); }} className="rounded-full bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold ring-1 ring-[var(--line)]">View matches</button>
-                    <button type="button" onClick={() => toggleAlertPause(a)} className="rounded-full bg-[var(--bg)] px-3.5 py-2 text-sm font-semibold ring-1 ring-[var(--line)]">{a.paused ? "Resume" : "Pause"}</button>
-                    <button type="button" onClick={() => requestConfirmation({ title: "Delete this alert?", message: `“${a.keyword}” will be permanently removed. This action cannot be undone.`, confirmLabel: "Delete alert", destructive: true, onConfirm: () => deleteAlert(a) })} aria-label={`Delete alert ${a.keyword}`} className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] ring-1 ring-[var(--line)] transition hover:text-red-600"><Trash2 size={16} /></button>
-                  </article>
-                ))}
-              </section>
+        {/* Main Content */}
+        <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
+          {/* Page Header */}
+          <div className="flex flex-col gap-3.5 border-b border-[var(--line)] pb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+            <div className="min-w-0">
+              <h1 className="text-balance text-[22px] font-semibold leading-tight tracking-tight text-[var(--ink)] sm:text-[26px]">
+                {VIEW_META[view].title}
+              </h1>
+              <p className="mt-1 text-[13px] text-[var(--muted)]">{VIEW_META[view].subtitle}</p>
             </div>
-          )}
-
-          {view === "platforms" && (
-            <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {PLATFORMS.map((p) => {
-                const meta = PLATFORM_META[p];
-                const off = prefs.platformsOff.includes(p);
-                const inFeed = jobs.filter((j) => j.platform === p).length;
-                const source = sourceStatus.find((item) => item.name === p);
-                const sourceOnline = source?.status === "online";
-                return (
-                  <article key={p} className={`rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)] transition ${off ? "opacity-60" : ""}`}>
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-2xl text-[16px] font-bold" style={{ background: meta.soft, color: meta.color }}>{p.charAt(0)}</span>
-                      <div className="min-w-0 flex-1">
-                        <h2 className="truncate font-semibold">{p}</h2>
-                        <p className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${off ? "text-[var(--faint)]" : sourceOnline ? "text-[var(--green)]" : "text-amber-600"}`}>
-                          <span className={`h-2 w-2 rounded-full ${off ? "bg-[var(--faint)]" : sourceOnline ? "bg-[var(--green)]" : "bg-amber-500"}`} />{off ? "Disconnected" : sourceOnline ? "Online" : "Not yet verified"}
-                        </p>
-                      </div>
-                      <button type="button" role="switch" aria-checked={!off} aria-label={`Toggle ${p}`} onClick={() => off ? void togglePlatform(p) : requestConfirmation({ title: `Disconnect ${p}?`, message: `Jobs from ${p} will be hidden from your feed until you reconnect this source.`, confirmLabel: "Disconnect source", destructive: true, onConfirm: async () => { if (!(await togglePlatform(p))) throw new Error(`Could not disconnect ${p}. Please try again.`); } })} className={`relative h-8 w-[52px] shrink-0 rounded-full transition ${off ? "bg-[var(--line)]" : "bg-[var(--green)]"}`}>
-                        <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${off ? "left-1" : "left-[24px]"}`} />
-                      </button>
-                    </div>
-                    <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                      <div><dt className="text-[var(--faint)]">Jobs fetched</dt><dd className="mt-0.5 font-semibold">{(meta.fetched + inFeed).toLocaleString()}</dd></div>
-                      <div><dt className="text-[var(--faint)]">In your feed</dt><dd className="mt-0.5 font-semibold">{inFeed} roles</dd></div>
-                      <div><dt className="text-[var(--faint)]">Last synced</dt><dd className="mt-0.5 font-semibold">{off ? "Paused" : lastSync}</dd></div>
-                      <div><dt className="text-[var(--faint)]">Source</dt><dd className="mt-0.5 font-semibold">Fetched via API</dd></div>
-                    </dl>
-                    <button type="button" disabled={off} onClick={() => { setPlatformFilter(p); setView("dashboard"); }} className="mt-4 w-full rounded-full bg-[var(--bg)] py-2.5 text-sm font-semibold ring-1 ring-[var(--line)] transition enabled:hover:text-[var(--accent)] disabled:opacity-50">
-                      View {p} jobs
-                    </button>
-                  </article>
-                );
-              })}
-            </section>
-          )}
-
-          {view === "settings" && (
-            <section className="mt-6 max-w-2xl space-y-3">
-              {[
-                { key: "push" as const, title: "Instant job notifications", sub: "Notify as soon as a matching role is fetched" },
-                { key: "digest" as const, title: "Daily email digest", sub: "One summary of new marketing roles each morning" },
-              ].map((row) => (
-                <div key={row.key} className="flex items-center gap-4 rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)]">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{row.title}</p>
-                    <p className="mt-0.5 text-sm text-[var(--muted)]">{row.sub}</p>
-                  </div>
-                  <button type="button" role="switch" aria-checked={prefs[row.key]} aria-label={row.title} onClick={() => { persistPrefs({ ...prefs, [row.key]: !prefs[row.key] }); showToast(`${row.title} ${prefs[row.key] ? "off" : "on"}`); }} className={`relative h-8 w-[52px] shrink-0 rounded-full transition ${prefs[row.key] ? "bg-[var(--accent)]" : "bg-[var(--line)]"}`}>
-                    <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${prefs[row.key] ? "left-[24px]" : "left-1"}`} />
-                  </button>
-                </div>
-              ))}
-              <div className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)]">
-                <p className="font-semibold">Connected platforms</p>
-                <p className="mt-1 text-sm text-[var(--muted)]">{sourceStatus.filter((item) => item.status === "online" && !prefs.platformsOff.includes(item.name)).length} of {PLATFORMS.length} feeds responding · Last synced {lastSync}</p>
-                <button type="button" onClick={() => setView("platforms")} className="mt-3 rounded-full bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-white">Manage API sources</button>
+            {(view === "dashboard" || view === "live") && (
+              <div className="flex flex-wrap items-center gap-2">
+                {renderLayoutToggle()}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setLiveOn((v) => !v)}
+                >
+                  {liveOn ? <PauseIcon size="xs" /> : <PlayIcon size="xs" />}
+                  {liveOn ? "Pause" : "Resume"}
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={syncing}
+                  onClick={() => void loadJobs(true)}
+                >
+                  <RefreshIcon size="xs" className={syncing ? "animate-spin" : ""} />
+                  Sync
+                </Button>
               </div>
-              <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-[var(--surface)] p-5 shadow-sm ring-1 ring-[var(--line)]">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">Admin session</p>
-                  <p className="mt-1 text-sm text-[var(--muted)]">Sign out of this browser session.</p>
-                </div>
-                <button type="button" onClick={() => requestConfirmation({ title: "Sign out of JobPulse?", message: "You will need to sign in again to access the admin dashboard on this browser.", confirmLabel: "Sign out", destructive: true, onConfirm: signOut })} className="inline-flex items-center gap-2 rounded-full bg-[var(--bg)] px-4 py-2.5 text-sm font-semibold ring-1 ring-[var(--line)] transition hover:text-[var(--accent)]">
-                  <LogOut size={16} />Sign out
+            )}
+            {view === "saved" && allSavedEntries.length > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  exportSavedAsCsv(allSavedEntries, prefs.appliedIds);
+                  showToast("Exported saved jobs CSV");
+                }}
+              >
+                <DownloadIcon size="xs" />
+                Export CSV
+              </Button>
+            )}
+          </div>
+
+          {/* Mobile Search */}
+          {(view === "dashboard" || view === "live" || view === "saved") && (
+            <label className="relative mt-4 block sm:hidden">
+              <SearchIcon
+                size="sm"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--faint)]"
+              />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search remote roles, skills, platforms..."
+                aria-label="Search jobs"
+                className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] pl-9 pr-3 text-[14px] text-[var(--ink)] outline-none placeholder:text-[var(--faint)] focus:border-[var(--ink)]"
+              />
+            </label>
+          )}
+
+          {/* ---------- DASHBOARD ---------- */}
+          {view === "dashboard" && (
+            <div className="mt-6 space-y-5">
+              <MetricStrip
+                items={[
+                  { label: "Remote listings", value: activeJobsCount },
+                  { label: "Posted today", value: newTodayCount },
+                  { label: "Saved jobs", value: allSavedEntries.length },
+                  { label: "APIs online", value: `${onlineSourcesCount}/${PLATFORMS.length}` },
+                ]}
+              />
+
+              {/* Compact platform logo filter strip */}
+              <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
+                <button
+                  type="button"
+                  onClick={() => setPlatformFilter("All Sources")}
+                  className={`flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 text-[12px] font-medium transition-colors ${
+                    platformFilter === "All Sources"
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  All sources
+                  <span className={`font-mono text-[11px] tabular-nums ${platformFilter === "All Sources" ? "text-white/75" : "text-[var(--faint)]"}`}>
+                    {activeJobsCount}
+                  </span>
                 </button>
-              </div>
-            </section>
-          )}
-        </div>
-      </div>
-
-      <nav aria-label="Primary navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 px-1.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(29,29,31,0.06)] backdrop-blur-xl xl:hidden">
-        <div className="mx-auto flex w-full max-w-[640px] items-stretch justify-between gap-0.5">
-          {nav.map((n) => (
-            <button key={n.id} type="button" onClick={() => setView(n.id)} aria-label={n.label} aria-current={view === n.id ? "page" : undefined} className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-semibold leading-tight transition sm:text-[11px] ${view === n.id ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted)]"}`}>
-              <span className="relative">
-                <n.icon size={19} strokeWidth={view === n.id ? 2.4 : 1.8} />
-                {!!n.badge && <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white">{n.badge}</span>}
-              </span>
-              <span className="max-w-full truncate">{n.id === "platforms" ? "Sources" : n.id === "dashboard" ? "Home" : n.id === "live" ? "Feed" : n.id === "saved" ? "Saved" : n.label}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
-
-      {/* Notification drawer */}
-      {notifOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/30 pt-[max(1rem,var(--safe-area-inset-top))] backdrop-blur-sm" onClick={() => setNotifOpen(false)}>
-          <div className="flex min-h-full items-start justify-end px-3 pb-6 sm:px-5">
-            <section className="rise w-full max-w-md rounded-[28px] bg-[var(--surface)] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()} aria-label="Notifications">
-              <div className="flex items-center gap-2">
-                <h2 className="flex-1 text-[20px] font-bold tracking-tight">Notifications</h2>
-                {unread > 0 && (
-                  <button type="button" onClick={() => { persistPrefs({ ...prefs, readIds: Array.from(new Set([...prefs.readIds, ...notifs.map((n) => n.id)])) }); showToast("All notifications marked as read"); }} className="rounded-full bg-[var(--bg)] px-3 py-1.5 text-[13px] font-semibold ring-1 ring-[var(--line)]">Mark all read</button>
-                )}
-                <button type="button" onClick={() => setNotifOpen(false)} aria-label="Close notifications" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg)] ring-1 ring-[var(--line)]"><X size={16} /></button>
-              </div>
-              <div className="mt-4 space-y-2">
-                {notifs.slice(0, 12).map((n) => {
-                  const read = prefs.readIds.includes(n.id);
-                  const job = jobs.find((j) => j.id === n.jobId);
+                {PLATFORMS.map((p) => {
+                  const off = prefs.platformsOff.includes(p);
+                  if (off) return null;
+                  const count = jobs.filter((j) => j.platform === p).length;
+                  const active = platformFilter === p;
                   return (
-                    <button key={n.id} type="button" onClick={() => {
-                      if (!read) persistPrefs({ ...prefs, readIds: [...prefs.readIds, n.id] });
-                      if (job) { setSelected(job); setNotifOpen(false); }
-                    }} className={`flex w-full items-start gap-3 rounded-2xl p-3.5 text-left ring-1 transition ${read ? "ring-[var(--line)]" : "bg-[var(--accent-soft)]/50 ring-transparent"}`}>
-                      <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${read ? "bg-[var(--line)]" : "bg-[var(--accent)]"}`} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold [overflow-wrap:anywhere]">{n.title}</span>
-                        <span className="mt-0.5 block text-[13px] text-[var(--muted)] [overflow-wrap:anywhere]">{n.company} · via {n.platform} API · {n.when}</span>
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setPlatformFilter(active ? "All Sources" : p)}
+                      className={`flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border pl-1.5 pr-3 text-[12px] font-medium transition-colors ${
+                        active
+                          ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                          : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line-strong)]"
+                      }`}
+                    >
+                      <PlatformMark platform={p} size={22} />
+                      <span>{p}</span>
+                      <span className={`font-mono text-[11px] tabular-nums ${active ? "text-white/75" : "text-[var(--faint)]"}`}>
+                        {count}
                       </span>
-                      {read && <Check size={15} className="mt-1 shrink-0 text-[var(--faint)]" />}
                     </button>
                   );
                 })}
-                {notifs.length === 0 && <p className="py-8 text-center text-sm text-[var(--muted)]">No notifications yet</p>}
               </div>
-            </section>
-          </div>
-        </div>
-      )}
 
-      {/* Job detail modal */}
-      {selected && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/30 px-3 pb-6 pt-[max(1rem,var(--safe-area-inset-top))] backdrop-blur-sm" onClick={() => setSelected(null)}>
-          <div className="flex min-h-full items-center justify-center">
-            <section className="rise w-full max-w-2xl rounded-[28px] bg-[var(--surface)] p-6 shadow-2xl sm:p-8" onClick={(e) => e.stopPropagation()} aria-label="Job details">
-              <div className="flex items-start gap-4">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-[20px] font-bold" style={{ background: (PLATFORM_META[selected.platform] ?? { soft: "#eeeeee", color: "#666666" }).soft, color: (PLATFORM_META[selected.platform] ?? { soft: "#eeeeee", color: "#666666" }).color }}>{selected.company.charAt(0)}</span>
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-[clamp(22px,4vw,28px)] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]">{selected.title}</h2>
-                  <p className="mt-1 text-[15px] text-[var(--muted)] [overflow-wrap:anywhere]">{selected.company} · {selected.location}</p>
-                  {selected.sourceUrl && <a href={selected.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex text-sm font-semibold text-[var(--accent)]">Original listing on {selected.platform} ↗</a>}
+              <FilterBar
+                category={category}
+                onCategory={setCategory}
+                platform={platformFilter}
+                onPlatform={setPlatformFilter}
+                jobType={typeFilter}
+                onJobType={setTypeFilter}
+                sort={sort}
+                onSort={setSort}
+                remoteOnly={remoteOnly}
+                onRemoteOnly={() => setRemoteOnly((v) => !v)}
+                hasActiveFilters={hasActiveFilters}
+                onClear={clearFilters}
+              />
+
+              <div className="flex items-center justify-between text-[12px] text-[var(--faint)]">
+                <span className="font-mono tabular-nums">
+                  {dashboardJobs.length} remote {dashboardJobs.length === 1 ? "listing" : "listings"}
+                  {newJobIds.size > 0 ? ` · ${newJobIds.size} new` : ""}
+                </span>
+                <span className="font-mono tabular-nums">Synced {lastSync}</span>
+              </div>
+
+              {jobsError && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-[var(--warn)]">
+                  {jobsError}
+                </p>
+              )}
+
+              {renderJobCollection(
+                dashboardJobs,
+                layoutMode,
+                "No matching remote jobs",
+                "Try adjusting your search or resetting filters to see all live remote listings.",
+              )}
+
+              <ExternalBoardsPanel query={search || (category !== "All" ? category : "remote")} />
+            </div>
+          )}
+
+          {/* ---------- LIVE TIMELINE ---------- */}
+          {view === "live" && (
+            <div className="mt-6 space-y-5">
+              {/* Source health overview with logos */}
+              <section className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-5 py-3">
+                  <h2 className="text-[13px] font-semibold text-[var(--ink)]">Live API sources</h2>
+                  <span className="text-[12px] text-[var(--faint)]">
+                    {liveOn ? "Auto-syncs every 15 minutes" : "Auto-sync paused"}
+                  </span>
                 </div>
-                <button type="button" onClick={() => setSelected(null)} aria-label="Close job details" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg)] ring-1 ring-[var(--line)]"><X size={16} /></button>
+                <div className="grid grid-cols-1 gap-px bg-[var(--line)] sm:grid-cols-2 lg:grid-cols-4">
+                  {PLATFORMS.map((p) => {
+                    const src = sourceStatus.find((s) => s.name === p);
+                    const off = prefs.platformsOff.includes(p);
+                    const label = off
+                      ? "Hidden"
+                      : src?.status === "online"
+                        ? "Online"
+                        : src?.status === "unavailable"
+                          ? "Unavailable"
+                          : "Pending";
+                    const colorClass = off
+                      ? "text-[var(--faint)]"
+                      : src?.status === "online"
+                        ? "text-[var(--ok)]"
+                        : src?.status === "unavailable"
+                          ? "text-[var(--warn)]"
+                          : "text-[var(--muted)]";
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => {
+                          if (!off) {
+                            setPlatformFilter(platformFilter === p ? "All Sources" : p);
+                          }
+                        }}
+                        className={`flex items-center justify-between gap-2 px-4 py-3 text-left text-[12px] transition-colors hover:bg-[var(--surface-subtle)] ${
+                          platformFilter === p ? "bg-[var(--surface-subtle)]" : "bg-[var(--surface)]"
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2 font-medium text-[var(--ink)]">
+                          <PlatformMark platform={p} size={26} />
+                          <span className="truncate">{p}</span>
+                        </span>
+                        <span className={`shrink-0 font-mono text-[11px] tabular-nums ${colorClass}`}>
+                          {!off && src?.status === "online" ? `${src.count}` : label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {fetchLog.length > 0 && (
+                  <div className="border-t border-[var(--line)] bg-[var(--surface-subtle)]/40 px-5 py-2.5">
+                    <p className="font-mono text-[11px] text-[var(--faint)] tabular-nums">
+                      Latest sync ({fetchLog[0].at}): {fetchLog[0].summary}
+                    </p>
+                  </div>
+                )}
+              </section>
+
+              <FilterBar
+                category={category}
+                onCategory={setCategory}
+                platform={platformFilter}
+                onPlatform={setPlatformFilter}
+                jobType={typeFilter}
+                onJobType={setTypeFilter}
+                sort={sort}
+                onSort={setSort}
+                remoteOnly={remoteOnly}
+                onRemoteOnly={() => setRemoteOnly((v) => !v)}
+                hasActiveFilters={hasActiveFilters}
+                onClear={clearFilters}
+              />
+
+              {renderJobCollection(
+                dashboardJobs,
+                layoutMode,
+                "No listings in timeline",
+                "Try clearing your filters or syncing the live remote feeds.",
+              )}
+            </div>
+          )}
+
+          {/* ---------- SAVED ---------- */}
+          {view === "saved" && (
+            <div className="mt-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div
+                  className="inline-flex rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5"
+                  role="tablist"
+                  aria-label="Application status filter"
+                >
+                  {(
+                    [
+                      { id: "all", label: "All", count: allSavedEntries.length },
+                      {
+                        id: "pending",
+                        label: "To apply",
+                        count: allSavedEntries.filter((e) => !appliedIds.has(e.job.id)).length,
+                      },
+                      {
+                        id: "applied",
+                        label: "Applied",
+                        count: allSavedEntries.filter((e) => appliedIds.has(e.job.id)).length,
+                      },
+                    ] as const
+                  ).map((tab) => {
+                    const active = savedStatusFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setSavedStatusFilter(tab.id)}
+                        className={`flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors ${
+                          active
+                            ? "bg-[var(--ink)] text-white"
+                            : "text-[var(--muted)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        {tab.label}
+                        <span className={`font-mono text-[11px] tabular-nums ${active ? "text-white/75" : "text-[var(--faint)]"}`}>
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {renderLayoutToggle()}
               </div>
-              <div className="mt-5 flex flex-wrap gap-2 text-[13px] font-medium">
-                {selected.match > 0 && <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1.5 font-semibold text-[var(--accent)]">{selected.match}% match</span>}
-                <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">{selected.type}</span>
-                <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">{selected.salary}</span>
-                <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">Posted {postedLabel(selected.postedMins)}</span>
-                <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 ring-1 ring-[var(--line)]">Source · {selected.platform}</span>
+
+              {allSavedEntries.length === 0 ? (
+                <EmptyState
+                  icon={<BookmarkIcon size="md" />}
+                  title="No saved remote jobs yet"
+                  description="Bookmark any role from the timeline to keep it here and track your application progress."
+                  action={
+                    <Button variant="primary" size="sm" onClick={() => setView("dashboard")}>
+                      Browse remote jobs
+                    </Button>
+                  }
+                />
+              ) : (
+                renderJobCollection(
+                  savedJobs,
+                  layoutMode,
+                  "No saved jobs match these filters",
+                  "Switch status tabs or clear your search query to view your bookmarks.",
+                )
+              )}
+            </div>
+          )}
+
+          {/* ---------- ALERTS ---------- */}
+          {view === "alerts" && (
+            <div className="mt-6 grid gap-6 lg:grid-cols-[340px_1fr]">
+              <div className="space-y-4">
+                <form
+                  onSubmit={saveAlertForm}
+                  className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[15px] font-semibold text-[var(--ink)]">
+                      {editingAlertId ? "Edit alert" : "Create alert"}
+                    </h2>
+                    {editingAlertId && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setEditingAlertId(null);
+                          resetAlertForm();
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[12px] text-[var(--faint)]">
+                    Receive per-posting or digest notifications for every matching remote job.
+                  </p>
+
+                  <label className="mt-4 block text-[13px] font-medium text-[var(--ink)]">
+                    Keyword
+                    <input
+                      value={form.keyword}
+                      onChange={(e) => setForm({ ...form, keyword: e.target.value })}
+                      placeholder="Optional, e.g. React, Support, SEO"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 text-[13px] text-[var(--ink)] outline-none placeholder:text-[var(--faint)] focus:border-[var(--ink)] focus:bg-[var(--surface)]"
+                    />
+                  </label>
+                  {draftMatchPreview !== null && (
+                    <p className="mt-1.5 font-mono text-[11px] text-[var(--faint)] tabular-nums">
+                      {draftMatchPreview} current {draftMatchPreview === 1 ? "match" : "matches"} in live feeds
+                    </p>
+                  )}
+
+                  <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="block text-[13px] font-medium text-[var(--ink)]">
+                      Category
+                      <div className="relative mt-1.5">
+                        <select
+                          value={form.category}
+                          onChange={(e) => setForm({ ...form, category: e.target.value })}
+                          className="h-10 w-full appearance-none truncate rounded-lg border border-[var(--line)] bg-[var(--bg)] pl-3 pr-7 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--ink)] focus:bg-[var(--surface)] sm:text-[12px]"
+                        >
+                          {CATEGORIES.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDownIcon
+                          size="xs"
+                          className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[var(--faint)]"
+                        />
+                      </div>
+                    </label>
+
+                    <label className="block text-[13px] font-medium text-[var(--ink)]">
+                      Source
+                      <div className="relative mt-1.5">
+                        <select
+                          value={form.platform}
+                          onChange={(e) => setForm({ ...form, platform: e.target.value })}
+                          className="h-10 w-full appearance-none truncate rounded-lg border border-[var(--line)] bg-[var(--bg)] pl-3 pr-7 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--ink)] focus:bg-[var(--surface)] sm:text-[12px]"
+                        >
+                          {["All Platforms", ...PLATFORMS].map((p) => (
+                            <option key={p} value={p}>
+                              {p}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDownIcon
+                          size="xs"
+                          className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[var(--faint)]"
+                        />
+                      </div>
+                    </label>
+                  </div>
+
+                  <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="block text-[13px] font-medium text-[var(--ink)]">
+                      Type
+                      <div className="relative mt-1.5">
+                        <select
+                          value={form.jobType}
+                          onChange={(e) => setForm({ ...form, jobType: e.target.value })}
+                          className="h-10 w-full appearance-none truncate rounded-lg border border-[var(--line)] bg-[var(--bg)] pl-3 pr-7 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--ink)] focus:bg-[var(--surface)] sm:text-[12px]"
+                        >
+                          {TYPES.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDownIcon
+                          size="xs"
+                          className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[var(--faint)]"
+                        />
+                      </div>
+                    </label>
+
+                    <label className="block text-[13px] font-medium text-[var(--ink)]">
+                      Min salary (USD)
+                      <input
+                        type="number"
+                        min={0}
+                        step={5000}
+                        inputMode="numeric"
+                        value={form.minSalary}
+                        onChange={(e) => setForm({ ...form, minSalary: e.target.value })}
+                        placeholder="Any"
+                        className="mt-1.5 h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 font-mono text-[12px] text-[var(--ink)] outline-none placeholder:text-[var(--faint)] focus:border-[var(--ink)] focus:bg-[var(--surface)] tabular-nums"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="mt-3.5">
+                    <span className="block text-[13px] font-medium text-[var(--ink)]">Delivery mode</span>
+                    <div className="mt-1.5 grid grid-cols-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] p-0.5">
+                      {(
+                        [
+                          { id: "per_posting", label: "Per posting" },
+                          { id: "digest", label: "Digest" },
+                        ] as const
+                      ).map((opt) => {
+                        const active = form.deliveryMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setForm({ ...form, deliveryMode: opt.id })}
+                            className={`h-8 rounded-md text-[12px] font-medium transition-colors ${
+                              active
+                                ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm"
+                                : "text-[var(--muted)] hover:text-[var(--ink)]"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="mt-3.5">
+                    <span className="block text-[13px] font-medium text-[var(--ink)]">Cadence</span>
+                    <div className="mt-1.5 grid grid-cols-3 rounded-lg border border-[var(--line)] bg-[var(--bg)] p-0.5">
+                      {["Instant", "Daily", "Weekly"].map((f) => {
+                        const active = form.frequency === f;
+                        return (
+                          <button
+                            key={f}
+                            type="button"
+                            onClick={() => setForm({ ...form, frequency: f })}
+                            className={`h-8 rounded-md text-[12px] font-medium transition-colors ${
+                              active
+                                ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm"
+                                : "text-[var(--muted)] hover:text-[var(--ink)]"
+                            }`}
+                          >
+                            {f}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="mt-4 space-y-2 border-t border-[var(--line)] pt-3.5">
+                    <span className="block text-[12px] font-medium text-[var(--muted)]">Channels</span>
+                    <div className="flex flex-wrap gap-x-4 gap-y-2 text-[12px] text-[var(--ink)]">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={form.inAppEnabled}
+                          onChange={(e) => setForm({ ...form, inAppEnabled: e.target.checked })}
+                          className="h-3.5 w-3.5 accent-[var(--ink)]"
+                        />
+                        In-app
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={form.emailEnabled}
+                          onChange={(e) => setForm({ ...form, emailEnabled: e.target.checked })}
+                          className="h-3.5 w-3.5 accent-[var(--ink)]"
+                        />
+                        Email
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={form.desktopEnabled}
+                          onChange={(e) => setForm({ ...form, desktopEnabled: e.target.checked })}
+                          className="h-3.5 w-3.5 accent-[var(--ink)]"
+                        />
+                        Desktop
+                      </label>
+                    </div>
+                  </div>
+
+                  <Button type="submit" variant="primary" size="md" className="mt-5 w-full">
+                    <PlusIcon size="sm" />
+                    {editingAlertId ? "Save changes" : "Create alert"}
+                  </Button>
+                </form>
+
+                {/* Quick-add suggested alerts */}
+                <section className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
+                  <h3 className="text-[12px] font-semibold text-[var(--ink)]">Quick add</h3>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {SUGGESTED_ALERTS.map((s) => (
+                      <button
+                        key={s.keyword}
+                        type="button"
+                        onClick={() => quickAddAlert(s.keyword, s.category)}
+                        className="rounded-md border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1 text-[12px] font-medium text-[var(--muted)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)]"
+                      >
+                        + {s.keyword}
+                      </button>
+                    ))}
+                  </div>
+                </section>
               </div>
-              <h3 className="mt-6 font-semibold">About the role</h3>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--muted)]">{selected.desc}</p>
-              <h3 className="mt-5 font-semibold">Responsibilities</h3>
-              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[15px] leading-relaxed text-[var(--muted)]">
-                <li>Plan and run {selected.category.toLowerCase()} activity tied to clear revenue and growth targets</li>
-                <li>Report weekly on performance, learnings and next experiments</li>
-                <li>Work with design, content and product partners on campaigns</li>
-                <li>Keep tracking, naming and dashboards clean and reliable</li>
-              </ul>
-              <h3 className="mt-5 font-semibold">Requirements</h3>
-              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[15px] leading-relaxed text-[var(--muted)]">
-                <li>Hands on experience with {selected.tags.slice(0, 2).join(" and ")}</li>
-                <li>Comfortable reading analytics and turning data into actions</li>
-                <li>Clear written communication and a test and learn mindset</li>
-              </ul>
-              <h3 className="mt-5 font-semibold">Skills</h3>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {selected.tags.map((t) => <span key={t} className="rounded-full bg-[var(--bg)] px-3 py-1.5 text-[13px] font-medium ring-1 ring-[var(--line)]">{t}</span>)}
+
+              <section className="min-w-0 space-y-4">
+                {browserPermission === "default" && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-3.5">
+                    <div>
+                      <h3 className="text-[13px] font-semibold text-[var(--ink)]">Desktop notifications</h3>
+                      <p className="mt-0.5 text-[12px] text-[var(--faint)]">
+                        Get a browser alert when newly fetched remote jobs match your keywords.
+                      </p>
+                    </div>
+                    <Button variant="primary" size="sm" onClick={enableBrowserNotifications}>
+                      Enable alerts
+                    </Button>
+                  </div>
+                )}
+
+                {alerts.length === 0 ? (
+                  <EmptyState
+                    icon={<BellIcon size="md" />}
+                    title="No alerts configured"
+                    description="Create a keyword or filter alert to start receiving per-posting or digest notifications."
+                  />
+                ) : (
+                  <div className="divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+                    {alerts.map((alert) => {
+                      const matchedJobs = jobs.filter((j) => jobMatchesAlert(j, alert));
+                      const matchCount = matchedJobs.length;
+                      const alertTitle = alert.keyword.trim() || (alert.category !== "All" ? alert.category : alert.platform);
+                      const channels = [
+                        alert.inAppEnabled !== false ? "In-app" : null,
+                        alert.emailEnabled !== false ? "Email" : null,
+                        alert.desktopEnabled !== false ? "Desktop" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ");
+                      const details = [
+                        alert.category,
+                        alert.platform,
+                        alert.jobType && alert.jobType !== "All types" ? alert.jobType : null,
+                        alert.minSalary && alert.minSalary > 0 ? `$${alert.minSalary.toLocaleString()}+` : null,
+                        alert.deliveryMode === "digest" ? "Digest" : "Per posting",
+                        alert.frequency,
+                        alert.paused ? "Paused" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ");
+                      return (
+                        <article
+                          key={alert.id}
+                          className={`flex flex-wrap items-center gap-3 px-5 py-4 transition-opacity ${
+                            alert.paused ? "opacity-60" : ""
+                          }`}
+                        >
+                          {alert.platform !== "All Platforms" ? (
+                            <PlatformMark platform={alert.platform} size={32} />
+                          ) : (
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink)]">
+                              <BellIcon size="sm" />
+                            </span>
+                          )}
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <h3 className="text-[14px] font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
+                                {alertTitle}
+                              </h3>
+                              <span className="font-mono text-[12px] text-[var(--faint)] tabular-nums">
+                                {matchCount} {matchCount === 1 ? "match" : "matches"}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[12px] text-[var(--muted)]">{details}</p>
+                            {channels && (
+                              <p className="mt-0.5 font-mono text-[11px] text-[var(--faint)]">
+                                Channels: {channels}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex w-full flex-wrap items-center justify-end gap-1.5 border-t border-[var(--line)] pt-3 sm:w-auto sm:border-t-0 sm:pt-0">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className="mr-auto sm:mr-0"
+                              onClick={() => {
+                                setSearch(alert.keyword);
+                                setCategory(alert.category);
+                                setPlatformFilter(
+                                  alert.platform === "All Platforms" ? "All Sources" : alert.platform,
+                                );
+                                setTypeFilter(alert.jobType ?? "All types");
+                                setView("dashboard");
+                              }}
+                            >
+                              View
+                            </Button>
+                            <IconButton
+                              label={`Preview email for ${alertTitle}`}
+                              onClick={() => {
+                                if (!matchedJobs.length) {
+                                  showToast("No matching live jobs yet to preview.", "error");
+                                  return;
+                                }
+                                setEmailPreview({
+                                  jobs: matchedJobs,
+                                  alert,
+                                  mode: alert.deliveryMode ?? "per_posting",
+                                });
+                              }}
+                            >
+                              <MailIcon size="sm" />
+                            </IconButton>
+                            <IconButton
+                              label={`Edit alert ${alertTitle}`}
+                              onClick={() => {
+                                setEditingAlertId(alert.id);
+                                setForm({
+                                  keyword: alert.keyword,
+                                  category: alert.category,
+                                  platform: alert.platform,
+                                  jobType: alert.jobType ?? "All types",
+                                  minSalary: alert.minSalary ? String(alert.minSalary) : "",
+                                  frequency: alert.frequency,
+                                  deliveryMode: alert.deliveryMode ?? "per_posting",
+                                  inAppEnabled: alert.inAppEnabled !== false,
+                                  emailEnabled: alert.emailEnabled !== false,
+                                  desktopEnabled: alert.desktopEnabled !== false,
+                                });
+                              }}
+                            >
+                              <EditIcon size="sm" />
+                            </IconButton>
+                            <IconButton
+                              label={alert.paused ? "Resume alert" : "Pause alert"}
+                              onClick={() => toggleAlertPause(alert)}
+                            >
+                              {alert.paused ? <PlayIcon size="sm" /> : <PauseIcon size="sm" />}
+                            </IconButton>
+                            <IconButton
+                              label={`Delete alert ${alertTitle}`}
+                              onClick={() =>
+                                setConfirmation({
+                                  title: "Delete alert?",
+                                  message: `Permanently delete the “${alertTitle}” alert?`,
+                                  confirmLabel: "Delete",
+                                  destructive: true,
+                                  onConfirm: () => deleteAlert(alert),
+                                })
+                              }
+                            >
+                              <TrashIcon size="sm" />
+                            </IconButton>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* ---------- PLATFORMS / SOURCES & API ENDPOINTS ---------- */}
+          {view === "platforms" && (
+            <div className="mt-6 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[13px] text-[var(--muted)]">
+                  All {PLATFORMS.length} live sources return verified remote-only job postings via public endpoints.
+                </p>
+                <Button variant="primary" size="sm" disabled={syncing} onClick={() => void loadJobs(true)}>
+                  <RefreshIcon size="xs" className={syncing ? "animate-spin" : ""} />
+                  Refresh all APIs
+                </Button>
               </div>
-              <div className="mt-7 flex flex-wrap gap-2">
-                {selected.applyUrl && <button type="button" onClick={() => apply(selected)} className="rounded-full bg-[var(--ink)] px-5 py-3 text-[15px] font-semibold text-white transition hover:bg-[var(--accent)]">
-                  Apply now on {selected.platform} ↗
-                </button>}
-                <button type="button" onClick={() => saved[selected.id] ? requestConfirmation({ title: "Remove saved job?", message: `Remove “${selected.title}” at ${selected.company} from your saved jobs?`, confirmLabel: "Remove saved job", destructive: true, onConfirm: async () => { if (!(await toggleSave(selected))) throw new Error("Could not remove the saved job. Please try again."); } }) : void toggleSave(selected)} className={`inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-[15px] font-semibold ring-1 transition ${saved[selected.id] ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "ring-[var(--line)]"}`}>
-                  <Bookmark size={16} fill={saved[selected.id] ? "currentColor" : "none"} />{saved[selected.id] ? "Saved" : "Save job"}
-                </button>
-                <button type="button" onClick={() => toggleBell(selected)} className={`inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-[15px] font-semibold ring-1 transition ${prefs.bellIds.includes(selected.id) ? "bg-[var(--accent-soft)] text-[var(--accent)] ring-transparent" : "ring-[var(--line)]"}`}>
-                  <Bell size={16} fill={prefs.bellIds.includes(selected.id) ? "currentColor" : "none"} />Similar job alerts
-                </button>
+
+              <div className="divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+                {PLATFORMS.map((p) => {
+                  const meta = PLATFORM_META[p];
+                  const off = prefs.platformsOff.includes(p);
+                  const src = sourceStatus.find((s) => s.name === p);
+                  const inFeed = jobs.filter((j) => j.platform === p).length;
+                  const endpoint = src?.endpoint || meta.endpoint;
+                  const statusLabel = off
+                    ? "Hidden"
+                    : src?.status === "online"
+                      ? "Online"
+                      : src?.status === "unavailable"
+                        ? "Unavailable"
+                        : "Pending";
+                  const statusColor = off
+                    ? "text-[var(--faint)]"
+                    : src?.status === "online"
+                      ? "text-[var(--ok)]"
+                      : src?.status === "unavailable"
+                        ? "text-[var(--warn)]"
+                        : "text-[var(--muted)]";
+
+                  return (
+                    <article
+                      key={p}
+                      className={`flex flex-col gap-3.5 px-5 py-4 lg:flex-row lg:items-center lg:justify-between ${
+                        off ? "opacity-65" : ""
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-start gap-3.5">
+                        <PlatformMark platform={p} size={40} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <h2 className="text-[15px] font-semibold text-[var(--ink)]">{p}</h2>
+                            <span className="font-mono text-[11px] text-[var(--faint)]">{meta.format}</span>
+                            <span aria-hidden="true" className="text-[var(--line-strong)]">·</span>
+                            <span className={`text-[12px] font-medium ${statusColor}`}>{statusLabel}</span>
+                            <span aria-hidden="true" className="text-[var(--line-strong)]">·</span>
+                            <span className="font-mono text-[12px] text-[var(--muted)] tabular-nums">
+                              {inFeed} jobs
+                            </span>
+                            {typeof src?.latencyMs === "number" && (
+                              <>
+                                <span aria-hidden="true" className="text-[var(--line-strong)]">·</span>
+                                <span className="font-mono text-[11px] text-[var(--faint)] tabular-nums">
+                                  {src.latencyMs}ms
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-[12px] text-[var(--muted)]">{meta.description}</p>
+                          <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
+                            <code className="min-w-0 flex-1 truncate rounded border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[11px] text-[var(--muted)] sm:flex-initial">
+                              {endpoint}
+                            </code>
+                            <button
+                              type="button"
+                              aria-label={`Copy ${p} API URL`}
+                              onClick={() => copyEndpoint(endpoint, p)}
+                              className="shrink-0 rounded p-1 text-[var(--faint)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+                            >
+                              <CopyIcon size="xs" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center justify-between gap-2.5 pl-0 sm:justify-start sm:pl-[54px] lg:pl-0">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={off}
+                          onClick={() => {
+                            setPlatformFilter(p);
+                            setView("dashboard");
+                          }}
+                        >
+                          View jobs
+                          <ArrowUpRightIcon size="xs" />
+                        </Button>
+                        <Switch
+                          checked={!off}
+                          label={`Toggle ${p} feed`}
+                          onChange={() => togglePlatform(p)}
+                        />
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
-            </section>
-          </div>
+
+              <ExternalBoardsPanel query={search || "remote"} defaultOpen />
+            </div>
+          )}
+
+          {/* ---------- SETTINGS ---------- */}
+          {view === "settings" && (
+            <div className="mt-6 max-w-2xl space-y-6">
+              <section className="divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+                <div className="flex items-center justify-between gap-4 px-5 py-4">
+                  <div>
+                    <h2 className="text-[14px] font-semibold text-[var(--ink)]">In-app notifications</h2>
+                    <p className="mt-0.5 text-[12px] text-[var(--faint)]">
+                      Show alert matches, watched roles, and newly arrived jobs in the drawer.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={prefs.push}
+                    label="In-app notifications"
+                    onChange={() => {
+                      updatePrefs({ ...prefs, push: !prefs.push });
+                      showToast(`In-app notifications ${prefs.push ? "disabled" : "enabled"}`);
+                    }}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+                  <div>
+                    <h2 className="text-[14px] font-semibold text-[var(--ink)]">Desktop notifications</h2>
+                    <p className="mt-0.5 text-[12px] text-[var(--faint)]">
+                      {browserPermission === "unsupported"
+                        ? "Not supported in this browser."
+                        : browserPermission === "denied"
+                          ? "Blocked in browser site settings."
+                          : browserPermission === "granted"
+                            ? "Permission granted — alerts fire when new matches arrive."
+                            : "Request browser permission for new alert match popups."}
+                    </p>
+                  </div>
+                  {browserPermission === "granted" ? (
+                    <Switch
+                      checked={prefs.browserNotifs}
+                      label="Desktop notifications"
+                      onChange={() => {
+                        updatePrefs({ ...prefs, browserNotifs: !prefs.browserNotifs });
+                        showToast(`Desktop notifications ${prefs.browserNotifs ? "paused" : "enabled"}`);
+                      }}
+                    />
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={browserPermission !== "default"}
+                      onClick={enableBrowserNotifications}
+                    >
+                      {browserPermission === "denied" ? "Blocked" : "Enable"}
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-4 px-5 py-4">
+                  <div>
+                    <h2 className="text-[14px] font-semibold text-[var(--ink)]">Daily digest preference</h2>
+                    <p className="mt-0.5 text-[12px] text-[var(--faint)]">
+                      Save your preference for a daily remote-job summary.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={prefs.digest}
+                    label="Daily digest preference"
+                    onChange={() => {
+                      updatePrefs({ ...prefs, digest: !prefs.digest });
+                      showToast(`Daily digest ${prefs.digest ? "disabled" : "enabled"}`);
+                    }}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                  <div className="min-w-0">
+                    <h2 className="text-[14px] font-semibold text-[var(--ink)]">Default sort order</h2>
+                    <p className="mt-0.5 text-[12px] text-[var(--faint)]">
+                      Choose how job feeds are ordered when opening JobPulse.
+                    </p>
+                  </div>
+                  <div className="relative">
+                    <select
+                      aria-label="Default sort order"
+                      value={prefs.defaultSort}
+                      onChange={(e) => {
+                        const value = e.target.value as "newest" | "salary";
+                        updatePrefs({ ...prefs, defaultSort: value });
+                        setSort(value);
+                        showToast("Saved default sort order");
+                      }}
+                      className="h-9 appearance-none rounded-lg border border-[var(--line)] bg-[var(--bg)] pl-3 pr-8 text-[13px] font-medium text-[var(--ink)] outline-none focus:border-[var(--ink)]"
+                    >
+                      <option value="newest">Newest first</option>
+                      <option value="salary">Highest salary</option>
+                    </select>
+                    <ChevronDownIcon
+                      size="xs"
+                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--faint)]"
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section className="divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                  <div>
+                    <h2 className="text-[14px] font-semibold text-[var(--ink)]">Export workspace data</h2>
+                    <p className="mt-0.5 font-mono text-[12px] text-[var(--faint)] tabular-nums">
+                      {allSavedEntries.length} saved · {alerts.length} alerts · {prefs.appliedIds.length} applied
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={allSavedEntries.length === 0}
+                      onClick={() => {
+                        exportSavedAsCsv(allSavedEntries, prefs.appliedIds);
+                        showToast("Downloaded CSV export");
+                      }}
+                    >
+                      <DownloadIcon size="xs" />
+                      CSV
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        exportWorkspaceJson(savedMap, alerts, prefs);
+                        showToast("Downloaded JSON backup");
+                      }}
+                    >
+                      <DownloadIcon size="xs" />
+                      JSON
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                  <div>
+                    <h2 className="text-[14px] font-semibold text-[var(--ink)]">Reset local data</h2>
+                    <p className="mt-0.5 text-[12px] text-[var(--faint)]">
+                      Clear saved jobs, alerts, seen history, and preferences in this browser.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setConfirmation({
+                        title: "Reset local data?",
+                        message: "This clears all saved jobs, alerts, and preferences saved in this browser.",
+                        confirmLabel: "Reset data",
+                        destructive: true,
+                        onConfirm: () => {
+                          clearLocalData();
+                          setSavedMap({});
+                          setAlerts([]);
+                          setNewJobIds(new Set());
+                          setPrefs(DEFAULT_PREFS);
+                          setRemoteOnly(true);
+                          setSort("newest");
+                          showToast("Cleared local workspace data");
+                        },
+                      })
+                    }
+                  >
+                    <TrashIcon size="xs" />
+                    Reset
+                  </Button>
+                </div>
+              </section>
+
+              {authConfigured && (
+                <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4">
+                  <div>
+                    <h2 className="text-[14px] font-semibold text-[var(--ink)]">Session</h2>
+                    <p className="mt-0.5 text-[12px] text-[var(--faint)]">
+                      Sign out of this browser session.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setConfirmation({
+                        title: "Sign out?",
+                        message: "You will need to sign in again to access JobPulse on this browser.",
+                        confirmLabel: "Sign out",
+                        destructive: true,
+                        onConfirm: signOut,
+                      })
+                    }
+                  >
+                    <LogOutIcon size="xs" />
+                    Sign out
+                  </Button>
+                </section>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Mobile & Tablet Bottom Navigation */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      >
+        <div className="mx-auto flex h-14 max-w-lg items-stretch justify-between">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = view === item.id;
+            const badge = navBadges[item.id] ?? 0;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={active ? "page" : undefined}
+                onClick={() => setView(item.id)}
+                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
+                  active ? "text-[var(--ink)]" : "text-[var(--faint)]"
+                }`}
+              >
+                <span className="relative">
+                  <Icon size="md" strokeWidth={active ? 1.9 : 1.5} />
+                  {badge > 0 && (
+                    <span className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--ink)] px-0.5 font-mono text-[9px] text-white tabular-nums">
+                      {badge > 9 ? "9+" : badge}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate whitespace-nowrap">{item.shortLabel}</span>
+              </button>
+            );
+          })}
         </div>
+      </nav>
+
+      {/* Modals & Overlays */}
+      {notifOpen && (
+        <NotificationDrawer
+          notifications={notifications}
+          readIds={prefs.readIds}
+          browserPermission={browserPermission}
+          onEnableBrowserNotifs={enableBrowserNotifications}
+          onMarkAllRead={() => {
+            updatePrefs({
+              ...prefs,
+              readIds: Array.from(new Set([...prefs.readIds, ...notifications.map((n) => n.id)])),
+            });
+            showToast("Marked all notifications read");
+          }}
+          onClearAll={handleClearAllNotifs}
+          onDismiss={handleDismissNotif}
+          onSelect={handleSelectNotif}
+          onEmailNotif={(notif) => {
+            const matched = notif.matchedJobs?.length
+              ? notif.matchedJobs
+              : jobs.filter((j) => j.id === notif.jobId);
+            if (!matched.length) {
+              showToast("Listing is no longer in the live feed.", "error");
+              return;
+            }
+            const alert = notif.alertId ? alerts.find((a) => a.id === notif.alertId) : undefined;
+            setNotifOpen(false);
+            setEmailPreview({
+              jobs: matched,
+              alert,
+              mode: notif.id.startsWith("digest:") ? "digest" : "per_posting",
+            });
+          }}
+          onClose={() => setNotifOpen(false)}
+        />
       )}
 
-      {/* Action confirmation */}
+      {selected && (
+        <JobDetailModal
+          job={selected}
+          isSaved={savedIds.has(selected.id)}
+          isApplied={appliedIds.has(selected.id)}
+          bellOn={bellIds.has(selected.id)}
+          onClose={() => setSelected(null)}
+          onApply={apply}
+          onEmail={(job) => setEmailPreview({ jobs: [job], mode: "per_posting" })}
+          onToggleSave={handleSaveToggle}
+          onToggleApplied={toggleApplied}
+          onToggleBell={toggleBell}
+          onTagClick={(tag) => {
+            setSearch(tag);
+            setView("dashboard");
+          }}
+        />
+      )}
+
+      {emailPreview && (
+        <EmailPreviewModal
+          jobs={emailPreview.jobs}
+          alert={emailPreview.alert}
+          initialMode={emailPreview.mode}
+          onClose={() => setEmailPreview(null)}
+          onNotify={showToast}
+        />
+      )}
+
       {confirmation && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 px-4 py-6 backdrop-blur-sm" role="presentation">
-          <section
-            className="rise w-full max-w-[420px] rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-2xl sm:p-6"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="confirmation-title"
-            aria-describedby="confirmation-message"
-          >
-            <div className="flex items-start gap-3">
-              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${confirmation.destructive ? "bg-red-50 text-red-700" : "bg-[var(--accent-soft)] text-[var(--accent)]"}`}>
-                {confirmation.destructive ? <Trash2 size={18} /> : <Check size={18} />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 id="confirmation-title" className="text-[17px] font-semibold tracking-tight">{confirmation.title}</h2>
-                <p id="confirmation-message" className="mt-1.5 text-sm leading-6 text-[var(--muted)] [overflow-wrap:anywhere]">{confirmation.message}</p>
-              </div>
-            </div>
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                disabled={confirmationBusy}
-                onClick={() => setConfirmation(null)}
-                className="rounded-full bg-[var(--bg)] px-4 py-2.5 text-sm font-semibold ring-1 ring-[var(--line)] transition hover:bg-[var(--surface-2)] disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={confirmationBusy}
-                onClick={runConfirmation}
-                className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-wait disabled:opacity-60 ${confirmation.destructive ? "bg-red-700 hover:bg-red-800" : "bg-[var(--ink)] hover:opacity-90"}`}
-              >
-                {confirmationBusy && <RefreshCw size={14} className="animate-spin" />}
-                {confirmationBusy ? "Working..." : confirmation.confirmLabel}
-              </button>
-            </div>
-          </section>
-        </div>
+        <ConfirmDialog
+          title={confirmation.title}
+          message={confirmation.message}
+          confirmLabel={confirmation.confirmLabel}
+          destructive={confirmation.destructive}
+          busy={confirmationBusy}
+          onCancel={() => !confirmationBusy && setConfirmation(null)}
+          onConfirm={runConfirmation}
+        />
       )}
 
-      {/* Toast */}
       {toast && (
-        <div className="toast-in fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-[60] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-2xl bg-[var(--ink)] px-4 py-3.5 text-white shadow-2xl sm:left-auto sm:right-5 sm:translate-x-0 xl:bottom-5" role="status">
-          <div className="flex items-start gap-2.5">
-            <Bell size={17} className="mt-0.5 shrink-0 text-violet-300" />
-            <p className="min-w-0 flex-1 text-sm font-medium leading-snug [overflow-wrap:anywhere]">{toast}</p>
-            <button type="button" onClick={() => setToast(null)} aria-label="Dismiss notification" className="shrink-0 text-white/60 hover:text-white"><X size={15} /></button>
-          </div>
-        </div>
+        <Toast
+          message={toast.message}
+          tone={toast.tone}
+          onDismiss={() => setToast(null)}
+        />
       )}
     </div>
   );
