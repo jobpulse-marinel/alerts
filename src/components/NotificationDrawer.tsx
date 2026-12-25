@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { Notif } from "../lib/types";
-import { BellIcon, CheckIcon, CloseIcon, MailIcon, PlatformMark, TrashIcon } from "./Icons";
+import { BellIcon, CheckIcon, CloseIcon, MailIcon, PlatformMark, TrashIcon, VolumeIcon, VolumeOffIcon } from "./Icons";
 import { Button, IconButton } from "./ui";
 
 type NotifTab = "all" | "unread" | "alert" | "new";
@@ -15,6 +15,8 @@ export function NotificationDrawer({
   onDismiss,
   onSelect,
   onEmailNotif,
+  soundEnabled,
+  onToggleSound,
   onClose,
 }: {
   notifications: Notif[];
@@ -26,6 +28,8 @@ export function NotificationDrawer({
   onDismiss: (notif: Notif) => void;
   onSelect: (notif: Notif) => void;
   onEmailNotif?: (notif: Notif) => void;
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<NotifTab>("all");
@@ -51,7 +55,7 @@ export function NotificationDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/25 backdrop-blur-[2px]"
+      className="backdrop-in fixed inset-0 z-50 flex justify-end bg-black/25 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <section
@@ -75,6 +79,15 @@ export function NotificationDrawer({
               <Button variant="ghost" size="sm" onClick={onMarkAllRead}>
                 Mark read
               </Button>
+            )}
+            {onToggleSound && (
+              <IconButton
+                label={soundEnabled ? "Mute notification sound" : "Unmute notification sound"}
+                bordered={false}
+                onClick={onToggleSound}
+              >
+                {soundEnabled ? <VolumeIcon size="sm" /> : <VolumeOffIcon size="sm" />}
+              </IconButton>
             )}
             {notifications.length > 0 && (
               <IconButton label="Clear all notifications" bordered={false} onClick={onClearAll}>
@@ -149,12 +162,13 @@ export function NotificationDrawer({
             </div>
           ) : (
             <ul className="divide-y divide-[var(--line)]">
-              {visible.map((n) => {
+              {visible.map((n, idx) => {
                 const isRead = readIds.includes(n.id);
                 return (
                   <li
                     key={n.id}
-                    className={`group flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--surface-subtle)]/70 ${
+                    style={{ "--stagger": `${Math.min(idx, 10) * 28}ms` } as CSSProperties}
+                    className={`item-enter group flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--surface-subtle)]/70 ${
                       isRead ? "opacity-70" : "bg-[var(--surface)]"
                     }`}
                   >

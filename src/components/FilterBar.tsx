@@ -49,9 +49,9 @@ export function FilterBar({
               role="tab"
               aria-selected={active}
               onClick={() => onCategory(c)}
-              className={`h-8 shrink-0 whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/20 ${
+              className={`h-8 shrink-0 whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/20 ${
                 active
-                  ? "bg-[var(--ink)] text-white"
+                  ? "bg-[var(--ink)] text-white shadow-sm"
                   : "text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
               }`}
             >
@@ -95,7 +95,7 @@ export function FilterBar({
           type="button"
           aria-pressed={remoteOnly}
           onClick={onRemoteOnly}
-          className={`inline-flex h-9 w-full shrink-0 items-center justify-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/20 sm:w-auto ${
+          className={`inline-flex h-9 w-full shrink-0 items-center justify-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-medium transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/20 sm:w-auto ${
             remoteOnly
               ? "border-[var(--ink)] bg-[var(--surface-subtle)] text-[var(--ink)]"
               : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]"

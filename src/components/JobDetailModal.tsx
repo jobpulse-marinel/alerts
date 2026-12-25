@@ -49,7 +49,7 @@ export function JobDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/30 p-3 backdrop-blur-[2px] sm:p-6"
+      className="backdrop-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/30 p-3 backdrop-blur-[2px] sm:p-6"
       onClick={onClose}
     >
       <section

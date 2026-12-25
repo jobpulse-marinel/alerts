@@ -23,6 +23,7 @@ import {
   SettingsIcon,
   TimelineIcon,
   TrashIcon,
+  VolumeIcon,
   type IconProps,
 } from "./src/components/Icons";
 import { EmailPreviewModal } from "./src/components/EmailPreviewModal";
@@ -60,6 +61,7 @@ import {
   saveSeenJobIds,
   sendBrowserNotification,
 } from "./src/lib/storage";
+import { initAudioUnlock, playNotificationSound, SOUND_TONES } from "./src/lib/sound";
 import {
   buildNotifications,
   CATEGORIES,
@@ -163,6 +165,7 @@ export default function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [browserPermission, setBrowserPermission] = useState<NotificationPermission | "unsupported">("unsupported");
   const [selected, setSelected] = useState<Job | null>(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
   const [emailPreview, setEmailPreview] = useState<{
     jobs: Job[];
     alert?: AlertItem;
@@ -235,6 +238,13 @@ export default function App() {
 
   useEffect(() => {
     setBrowserPermission(getBrowserNotifPermission());
+    return initAudioUnlock();
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => setShowScrollTop(window.scrollY > 420);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   useEffect(() => {
@@ -495,41 +505,57 @@ export default function App() {
         ...prev.slice(0, 14),
       ]);
 
-      // Fire desktop notifications for newly arrived matches respecting each alert's delivery mode
-      if (freshIds.size > 0 && prefsRef.current.browserNotifs && prefsRef.current.push) {
-        const active = alertsRef.current.filter((a) => !a.paused && a.desktopEnabled !== false);
-        const notifiedJobIds = new Set<string>();
-        let sentCount = 0;
+      // Play notification sound & fire desktop notifications for newly arrived matches
+      if (freshIds.size > 0 && prefsRef.current.push) {
+        const activeAll = alertsRef.current.filter((a) => !a.paused);
+        const hasNewAlertMatch = activeAll.some((a) =>
+          liveJobs.some((j) => freshIds.has(j.id) && jobMatchesAlert(j, a)),
+        );
 
-        for (const alert of active) {
-          const matches = liveJobs.filter((j) => freshIds.has(j.id) && jobMatchesAlert(j, alert));
-          if (!matches.length) continue;
+        if (prefsRef.current.soundEnabled !== false) {
+          playNotificationSound(
+            hasNewAlertMatch ? (prefsRef.current.soundTone ?? "chime") : "ping",
+            hasNewAlertMatch
+              ? (prefsRef.current.soundVolume ?? 65)
+              : Math.round((prefsRef.current.soundVolume ?? 65) * 0.6),
+          );
+        }
 
-          if (alert.deliveryMode === "digest") {
-            const first = matches[0];
-            const label = alert.keyword.trim() || alert.category;
-            sendBrowserNotification(
-              `${matches.length} new ${matches.length === 1 ? "match" : "matches"} for ${label}`,
-              `${first.company} · ${first.platform}${matches.length > 1 ? ` and ${matches.length - 1} more` : ""}`,
-              () => setSelected(first),
-            );
-            sentCount += 1;
-            if (sentCount >= 3) break;
-          } else {
-            for (const job of matches) {
-              if (notifiedJobIds.has(job.id)) continue;
-              notifiedJobIds.add(job.id);
+        if (prefsRef.current.browserNotifs) {
+          const activeDesktop = activeAll.filter((a) => a.desktopEnabled !== false);
+          const notifiedJobIds = new Set<string>();
+          let sentCount = 0;
+
+          for (const alert of activeDesktop) {
+            const matches = liveJobs.filter((j) => freshIds.has(j.id) && jobMatchesAlert(j, alert));
+            if (!matches.length) continue;
+
+            if (alert.deliveryMode === "digest") {
+              const first = matches[0];
               const label = alert.keyword.trim() || alert.category;
               sendBrowserNotification(
-                `${job.title} (${label})`,
-                `${job.company} · ${job.platform}${job.salary && job.salary !== "Salary unlisted" ? ` · ${job.salary}` : ""}`,
-                () => setSelected(job),
+                `${matches.length} new ${matches.length === 1 ? "match" : "matches"} for ${label}`,
+                `${first.company} · ${first.platform}${matches.length > 1 ? ` and ${matches.length - 1} more` : ""}`,
+                () => setSelected(first),
               );
               sentCount += 1;
               if (sentCount >= 3) break;
+            } else {
+              for (const job of matches) {
+                if (notifiedJobIds.has(job.id)) continue;
+                notifiedJobIds.add(job.id);
+                const label = alert.keyword.trim() || alert.category;
+                sendBrowserNotification(
+                  `${job.title} (${label})`,
+                  `${job.company} · ${job.platform}${job.salary && job.salary !== "Salary unlisted" ? ` · ${job.salary}` : ""}`,
+                  () => setSelected(job),
+                );
+                sentCount += 1;
+                if (sentCount >= 3) break;
+              }
             }
+            if (sentCount >= 3) break;
           }
-          if (sentCount >= 3) break;
         }
       }
 
@@ -596,6 +622,9 @@ export default function App() {
     setBrowserPermission(perm);
     if (perm === "granted") {
       updatePrefs({ ...prefs, browserNotifs: true });
+      if (prefs.soundEnabled !== false) {
+        playNotificationSound(prefs.soundTone ?? "chime", prefs.soundVolume ?? 65);
+      }
       showToast("Desktop notifications enabled");
       sendBrowserNotification("JobPulse alerts active", "You'll be notified when new matching remote jobs arrive.");
     } else if (perm === "denied") {
@@ -1285,7 +1314,7 @@ export default function App() {
                 type="button"
                 onClick={() => setView(item.id)}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors duration-150 ${
+                className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium transition-all duration-150 active:scale-[0.98] ${
                   active
                     ? "bg-[var(--surface-subtle)] text-[var(--ink)]"
                     : "text-[var(--muted)] hover:bg-[var(--surface-subtle)]/60 hover:text-[var(--ink)]"
@@ -1294,7 +1323,7 @@ export default function App() {
                 <Icon size="sm" strokeWidth={active ? 1.85 : 1.55} />
                 <span className="flex-1 truncate">{item.label}</span>
                 {badge > 0 && (
-                  <span className="font-mono text-[11px] text-[var(--faint)] tabular-nums">
+                  <span key={badge} className="pop-in font-mono text-[11px] text-[var(--faint)] tabular-nums">
                     {badge}
                   </span>
                 )}
@@ -1305,7 +1334,8 @@ export default function App() {
 
         <div className="mt-auto border-t border-[var(--line)] px-2.5 pt-4">
           <div className="flex items-center justify-between gap-2 text-[12px]">
-            <span className="font-medium text-[var(--ink)]">
+            <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
+              {liveOn && <span aria-hidden="true" className="live-dot" />}
               {liveOn ? "Auto-refresh on" : "Auto-refresh off"}
             </span>
             <Switch
@@ -1376,8 +1406,9 @@ export default function App() {
               </IconButton>
               {unreadCount > 0 && (
                 <span
+                  key={unreadCount}
                   aria-label={`${unreadCount} unread notifications`}
-                  className="pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--ink)] px-1 font-mono text-[10px] font-medium text-white tabular-nums"
+                  className="pop-in pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--ink)] px-1 font-mono text-[10px] font-medium text-white tabular-nums"
                 >
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
@@ -1452,7 +1483,7 @@ export default function App() {
 
           {/* ---------- DASHBOARD ---------- */}
           {view === "dashboard" && (
-            <div className="mt-6 space-y-5">
+            <div key="dashboard" className="view-in mt-6 space-y-5">
               <MetricStrip
                 items={[
                   { label: "Remote listings", value: activeJobsCount },
@@ -1467,9 +1498,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setPlatformFilter("All Sources")}
-                  className={`flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 text-[12px] font-medium transition-colors ${
+                  className={`flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 text-[12px] font-medium transition-all duration-150 active:scale-[0.96] ${
                     platformFilter === "All Sources"
-                      ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-white shadow-sm"
                       : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]"
                   }`}
                 >
@@ -1488,13 +1519,17 @@ export default function App() {
                       key={p}
                       type="button"
                       onClick={() => setPlatformFilter(active ? "All Sources" : p)}
-                      className={`flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border pl-1.5 pr-3 text-[12px] font-medium transition-colors ${
+                      className={`group flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border pl-1.5 pr-3 text-[12px] font-medium transition-all duration-150 active:scale-[0.96] ${
                         active
-                          ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                          ? "border-[var(--ink)] bg-[var(--ink)] text-white shadow-sm"
                           : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line-strong)]"
                       }`}
                     >
-                      <PlatformMark platform={p} size={22} />
+                      <PlatformMark
+                        platform={p}
+                        size={22}
+                        className="transition-transform duration-150 group-hover:scale-105"
+                      />
                       <span>{p}</span>
                       <span className={`font-mono text-[11px] tabular-nums ${active ? "text-white/75" : "text-[var(--faint)]"}`}>
                         {count}
@@ -1546,12 +1581,13 @@ export default function App() {
 
           {/* ---------- LIVE TIMELINE ---------- */}
           {view === "live" && (
-            <div className="mt-6 space-y-5">
+            <div key="live" className="view-in mt-6 space-y-5">
               {/* Source health overview with logos */}
               <section className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-5 py-3">
                   <h2 className="text-[13px] font-semibold text-[var(--ink)]">Live API sources</h2>
-                  <span className="text-[12px] text-[var(--faint)]">
+                  <span className="inline-flex items-center gap-2 text-[12px] text-[var(--faint)]">
+                    {liveOn && <span aria-hidden="true" className="live-dot" />}
                     {liveOn ? "Auto-syncs every 15 minutes" : "Auto-sync paused"}
                   </span>
                 </div>
@@ -1632,7 +1668,7 @@ export default function App() {
 
           {/* ---------- SAVED ---------- */}
           {view === "saved" && (
-            <div className="mt-6 space-y-5">
+            <div key="saved" className="view-in mt-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div
                   className="inline-flex rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5"
@@ -1703,7 +1739,7 @@ export default function App() {
 
           {/* ---------- ALERTS ---------- */}
           {view === "alerts" && (
-            <div className="mt-6 grid gap-6 lg:grid-cols-[340px_1fr]">
+            <div key="alerts" className="view-in mt-6 grid gap-6 lg:grid-cols-[340px_1fr]">
               <div className="space-y-4">
                 <form
                   onSubmit={saveAlertForm}
@@ -2096,7 +2132,7 @@ export default function App() {
 
           {/* ---------- PLATFORMS / SOURCES & API ENDPOINTS ---------- */}
           {view === "platforms" && (
-            <div className="mt-6 space-y-6">
+            <div key="platforms" className="view-in mt-6 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-[13px] text-[var(--muted)]">
                   All {PLATFORMS.length} live sources return verified remote-only job postings via public endpoints.
@@ -2204,7 +2240,7 @@ export default function App() {
 
           {/* ---------- SETTINGS ---------- */}
           {view === "settings" && (
-            <div className="mt-6 max-w-2xl space-y-6">
+            <div key="settings" className="view-in mt-6 max-w-2xl space-y-6">
               <section className="divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
                 <div className="flex items-center justify-between gap-4 px-5 py-4">
                   <div>
@@ -2254,6 +2290,86 @@ export default function App() {
                     >
                       {browserPermission === "denied" ? "Blocked" : "Enable"}
                     </Button>
+                  )}
+                </div>
+
+                <div className="space-y-3.5 px-5 py-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <h2 className="text-[14px] font-semibold text-[var(--ink)]">Notification sounds</h2>
+                      <p className="mt-0.5 text-[12px] text-[var(--faint)]">
+                        Play a subtle chime when new remote jobs or alert matches arrive.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={prefs.soundEnabled !== false}
+                      label="Notification sounds"
+                      onChange={() => {
+                        const nextEnabled = prefs.soundEnabled === false;
+                        updatePrefs({ ...prefs, soundEnabled: nextEnabled });
+                        if (nextEnabled) {
+                          playNotificationSound(prefs.soundTone ?? "chime", prefs.soundVolume ?? 65);
+                        }
+                        showToast(`Notification sounds ${nextEnabled ? "enabled" : "muted"}`);
+                      }}
+                    />
+                  </div>
+
+                  {prefs.soundEnabled !== false && (
+                    <div className="expand-in space-y-3 rounded-lg border border-[var(--line)] bg-[var(--bg)] p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="inline-flex rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5">
+                          {SOUND_TONES.map((tone) => {
+                            const active = (prefs.soundTone ?? "chime") === tone.id;
+                            return (
+                              <button
+                                key={tone.id}
+                                type="button"
+                                onClick={() => {
+                                  updatePrefs({ ...prefs, soundTone: tone.id });
+                                  playNotificationSound(tone.id, prefs.soundVolume ?? 65);
+                                }}
+                                className={`h-8 rounded-md px-3 text-[12px] font-medium transition-colors ${
+                                  active
+                                    ? "bg-[var(--ink)] text-white"
+                                    : "text-[var(--muted)] hover:text-[var(--ink)]"
+                                }`}
+                              >
+                                {tone.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => playNotificationSound(prefs.soundTone ?? "chime", prefs.soundVolume ?? 65)}
+                        >
+                          <VolumeIcon size="xs" />
+                          Test
+                        </Button>
+                      </div>
+
+                      <label className="flex items-center gap-3 text-[12px] text-[var(--muted)]">
+                        <span className="shrink-0">Volume</span>
+                        <input
+                          type="range"
+                          min={10}
+                          max={100}
+                          step={5}
+                          value={prefs.soundVolume ?? 65}
+                          onChange={(e) => {
+                            updatePrefs({ ...prefs, soundVolume: Number(e.target.value) });
+                          }}
+                          aria-label="Notification sound volume"
+                          className="h-1.5 flex-1 cursor-pointer accent-[var(--ink)]"
+                        />
+                        <span className="w-9 shrink-0 text-right font-mono tabular-nums text-[var(--ink)]">
+                          {prefs.soundVolume ?? 65}%
+                        </span>
+                      </label>
+                    </div>
                   )}
                 </div>
 
@@ -2421,14 +2537,17 @@ export default function App() {
                 type="button"
                 aria-current={active ? "page" : undefined}
                 onClick={() => setView(item.id)}
-                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
+                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-all duration-150 active:scale-[0.92] ${
                   active ? "text-[var(--ink)]" : "text-[var(--faint)]"
                 }`}
               >
                 <span className="relative">
                   <Icon size="md" strokeWidth={active ? 1.9 : 1.5} />
                   {badge > 0 && (
-                    <span className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--ink)] px-0.5 font-mono text-[9px] text-white tabular-nums">
+                    <span
+                      key={badge}
+                      className="pop-in absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--ink)] px-0.5 font-mono text-[9px] text-white tabular-nums"
+                    >
                       {badge > 9 ? "9+" : badge}
                     </span>
                   )}
@@ -2457,6 +2576,15 @@ export default function App() {
           onClearAll={handleClearAllNotifs}
           onDismiss={handleDismissNotif}
           onSelect={handleSelectNotif}
+          soundEnabled={prefs.soundEnabled !== false}
+          onToggleSound={() => {
+            const nextEnabled = prefs.soundEnabled === false;
+            updatePrefs({ ...prefs, soundEnabled: nextEnabled });
+            if (nextEnabled) {
+              playNotificationSound(prefs.soundTone ?? "chime", prefs.soundVolume ?? 65);
+            }
+            showToast(`Notification sounds ${nextEnabled ? "enabled" : "muted"}`);
+          }}
           onEmailNotif={(notif) => {
             const matched = notif.matchedJobs?.length
               ? notif.matchedJobs
@@ -2516,6 +2644,18 @@ export default function App() {
           onCancel={() => !confirmationBusy && setConfirmation(null)}
           onConfirm={runConfirmation}
         />
+      )}
+
+      {showScrollTop && (
+        <button
+          type="button"
+          aria-label="Back to top"
+          title="Back to top"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          className="surface-in fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/95 text-[var(--ink)] shadow-lg backdrop-blur-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--line-strong)] active:scale-95 lg:bottom-6 lg:right-6"
+        >
+          <ChevronDownIcon size="sm" className="rotate-180" />
+        </button>
       )}
 
       {toast && (

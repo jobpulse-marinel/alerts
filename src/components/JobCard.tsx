@@ -43,7 +43,11 @@ export function JobCard({
         aria-label={`Open ${job.title} details`}
         className="hidden sm:block sm:pt-0.5"
       >
-        <PlatformMark platform={job.platform} size={36} />
+        <PlatformMark
+          platform={job.platform}
+          size={36}
+          className="transition-transform duration-200 ease-out group-hover:scale-105 group-hover:-rotate-2"
+        />
       </button>
 
       <div className="min-w-0 flex-1">
@@ -134,7 +138,9 @@ export function JobCard({
           onClick={() => onToggleApplied(job)}
           className={isApplied ? "border-emerald-200 bg-emerald-50 text-[var(--ok)] hover:border-emerald-300 hover:text-[var(--ok)]" : ""}
         >
-          <CheckCircleIcon size="sm" />
+          <span key={isApplied ? "on" : "off"} className={isApplied ? "pop-in inline-flex" : "inline-flex"}>
+            <CheckCircleIcon size="sm" />
+          </span>
         </IconButton>
 
         <IconButton
@@ -143,7 +149,9 @@ export function JobCard({
           active={bellOn}
           onClick={() => onToggleBell(job)}
         >
-          <BellIcon size="sm" filled={bellOn} />
+          <span key={bellOn ? "on" : "off"} className={bellOn ? "pop-in inline-flex" : "inline-flex"}>
+            <BellIcon size="sm" filled={bellOn} />
+          </span>
         </IconButton>
 
         <IconButton
@@ -152,7 +160,9 @@ export function JobCard({
           active={isSaved}
           onClick={() => onToggleSave(job)}
         >
-          <BookmarkIcon size="sm" filled={isSaved} />
+          <span key={isSaved ? "on" : "off"} className={isSaved ? "pop-in inline-flex" : "inline-flex"}>
+            <BookmarkIcon size="sm" filled={isSaved} />
+          </span>
         </IconButton>
 
         <Button

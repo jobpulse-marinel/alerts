@@ -195,7 +195,7 @@ export function EmailPreviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-[65] flex items-center justify-center overflow-y-auto bg-black/35 p-3 backdrop-blur-[2px] sm:p-6"
+      className="backdrop-in fixed inset-0 z-[65] flex items-center justify-center overflow-y-auto bg-black/35 p-3 backdrop-blur-[2px] sm:p-6"
       onClick={onClose}
     >
       <section

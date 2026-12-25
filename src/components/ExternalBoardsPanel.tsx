@@ -35,16 +35,20 @@ export function ExternalBoardsPanel({
       </button>
 
       {open && (
-        <div className="grid grid-cols-1 gap-px border-t border-[var(--line)] bg-[var(--line)] sm:grid-cols-2 lg:grid-cols-3">
+        <div className="expand-in grid grid-cols-1 gap-px border-t border-[var(--line)] bg-[var(--line)] sm:grid-cols-2 lg:grid-cols-3">
           {EXTERNAL_JOB_BOARDS.map((board) => (
             <a
               key={board.name}
               href={board.url(term)}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-3 bg-[var(--surface)] px-4 py-3 text-left transition-colors hover:bg-[var(--surface-subtle)]"
+              className="group flex items-center gap-3 bg-[var(--surface)] px-4 py-3 text-left transition-all duration-150 hover:bg-[var(--surface-subtle)] active:scale-[0.99]"
             >
-              <PlatformMark platform={board.name} size={30} />
+              <PlatformMark
+                platform={board.name}
+                size={30}
+                className="transition-transform duration-200 ease-out group-hover:scale-105"
+              />
               <div className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium text-[var(--ink)]">
                   {board.name}

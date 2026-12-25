@@ -102,6 +102,8 @@ export const UI_ICON_PATHS: Record<string, string> = {
   list: "/icons/list.svg",
   timeline: "/icons/timeline.svg",
   mail: "/icons/mail.svg",
+  volume: "/icons/volume.svg",
+  "volume-off": "/icons/volume-off.svg",
 };
 
 /* ---------- Brand Mark ---------- */
@@ -433,6 +435,25 @@ export function MailIcon(props: IconProps) {
     <SvgBase {...props}>
       <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
       <path d="m4.2 6.8 7.8 5.7 7.8-5.7" />
+    </SvgBase>
+  );
+}
+
+export function VolumeIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M11 5.5 6.5 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.5L11 18.5v-13Z" />
+      <path d="M15.2 9.2a4 4 0 0 1 0 5.6" />
+      <path d="M18 6.8a7.5 7.5 0 0 1 0 10.4" />
+    </SvgBase>
+  );
+}
+
+export function VolumeOffIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M11 5.5 6.5 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.5L11 18.5v-13Z" />
+      <path d="m16 9.5 5 5M21 9.5l-5 5" />
     </SvgBase>
   );
 }

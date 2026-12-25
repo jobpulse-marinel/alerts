@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { postedLabel, timelineBucket, type Job } from "../lib/types";
 import {
   ArrowUpRightIcon,
@@ -69,21 +70,26 @@ export function JobTimeline({
             />
 
             <ol className="space-y-2.5">
-              {group.items.map((job) => {
+              {group.items.map((job, idx) => {
                 const isSaved = savedIds.has(job.id);
                 const isApplied = appliedIds.has(job.id);
                 const bellOn = bellIds.has(job.id);
                 const isNew = newJobIds.has(job.id);
                 const alertMatch = alertMatchByJobId[job.id];
+                const delay = Math.min(idx, 10) * 32;
 
                 return (
-                  <li key={job.id} className="relative">
+                  <li
+                    key={job.id}
+                    style={{ "--stagger": `${delay}ms` } as CSSProperties}
+                    className="item-enter group/row relative"
+                  >
                     {/* Platform SVG logo mounted directly on the timeline node */}
                     <button
                       type="button"
                       onClick={() => onOpen(job)}
                       aria-label={`${job.platform} — open ${job.title}`}
-                      className="absolute -left-10 top-3.5 z-10 rounded-lg ring-4 ring-[var(--bg)] transition-transform duration-150 hover:scale-105 sm:-left-14"
+                      className="absolute -left-10 top-3.5 z-10 rounded-lg ring-4 ring-[var(--bg)] transition-transform duration-200 ease-out hover:scale-110 active:scale-95 group-hover/row:scale-105 group-hover/row:-rotate-2 sm:-left-14"
                     >
                       <span className="block sm:hidden">
                         <PlatformMark platform={job.platform} size={28} />
@@ -93,7 +99,7 @@ export function JobTimeline({
                       </span>
                     </button>
 
-                    <article className="group rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3.5 py-3.5 transition-colors duration-150 hover:border-[var(--line-strong)] sm:px-5 sm:py-4">
+                    <article className="group card-interactive rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3.5 py-3.5 hover:border-[var(--line-strong)] sm:px-5 sm:py-4">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--faint)]">
@@ -179,7 +185,9 @@ export function JobTimeline({
                                 : ""
                             }
                           >
-                            <CheckCircleIcon size="sm" />
+                            <span key={isApplied ? "on" : "off"} className={isApplied ? "pop-in inline-flex" : "inline-flex"}>
+                              <CheckCircleIcon size="sm" />
+                            </span>
                           </IconButton>
 
                           <IconButton
@@ -188,7 +196,9 @@ export function JobTimeline({
                             active={bellOn}
                             onClick={() => onToggleBell(job)}
                           >
-                            <BellIcon size="sm" filled={bellOn} />
+                            <span key={bellOn ? "on" : "off"} className={bellOn ? "pop-in inline-flex" : "inline-flex"}>
+                              <BellIcon size="sm" filled={bellOn} />
+                            </span>
                           </IconButton>
 
                           <IconButton
@@ -197,7 +207,9 @@ export function JobTimeline({
                             active={isSaved}
                             onClick={() => onToggleSave(job)}
                           >
-                            <BookmarkIcon size="sm" filled={isSaved} />
+                            <span key={isSaved ? "on" : "off"} className={isSaved ? "pop-in inline-flex" : "inline-flex"}>
+                              <BookmarkIcon size="sm" filled={isSaved} />
+                            </span>
                           </IconButton>
 
                           <Button variant="primary" size="sm" onClick={() => onApply(job)} className="ml-auto sm:ml-0">

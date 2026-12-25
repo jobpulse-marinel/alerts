@@ -1,4 +1,4 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { AlertIcon, CheckIcon, CloseIcon, RefreshIcon, TrashIcon } from "./Icons";
 
 /* ---------- Button ---------- */
@@ -38,7 +38,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/25 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-45 ${BTN_VARIANT[variant]} ${BTN_SIZE[size]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-medium transition-all duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/25 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 ${BTN_VARIANT[variant]} ${BTN_SIZE[size]} ${className}`}
       {...props}
     >
       {children}
@@ -79,7 +79,7 @@ export function IconButton({
       type={type}
       aria-label={label}
       title={label}
-      className={`inline-flex shrink-0 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/25 disabled:cursor-not-allowed disabled:opacity-45 ${dim} ${borderClass} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-lg transition-all duration-150 ease-out active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]/25 disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 ${dim} ${borderClass} ${className}`}
       {...props}
     >
       {children}
@@ -112,7 +112,7 @@ export function Switch({
       }`}
     >
       <span
-        className={`pointer-events-none block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${
+        className={`pointer-events-none block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
           checked ? "translate-x-[22px]" : "translate-x-[3px]"
         }`}
       />
@@ -131,8 +131,12 @@ export function MetricStrip({
       className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--line)] sm:grid-cols-4"
       aria-label="Workspace metrics"
     >
-      {items.map((item) => (
-        <div key={item.label} className="bg-[var(--surface)] px-4 py-3.5 sm:px-5 sm:py-4">
+      {items.map((item, index) => (
+        <div
+          key={item.label}
+          style={{ "--stagger": `${index * 45}ms` } as React.CSSProperties}
+          className="item-enter bg-[var(--surface)] px-4 py-3.5 transition-colors duration-150 hover:bg-[var(--surface-subtle)]/55 sm:px-5 sm:py-4"
+        >
           <p className="font-mono text-[22px] font-medium leading-none tracking-tight text-[var(--ink)] tabular-nums sm:text-[26px]">
             {item.value}
           </p>
@@ -226,7 +230,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/30 px-4 py-6 backdrop-blur-[2px]"
+      className="backdrop-in fixed inset-0 z-[70] flex items-center justify-center bg-black/30 px-4 py-6 backdrop-blur-[2px]"
       onClick={() => !busy && onCancel()}
     >
       <section

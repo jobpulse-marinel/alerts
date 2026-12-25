@@ -65,6 +65,9 @@ export type Prefs = {
   appliedIds: string[];
   push: boolean;
   browserNotifs: boolean;
+  soundEnabled: boolean;
+  soundTone: "chime" | "ping" | "pulse";
+  soundVolume: number;
   digest: boolean;
   defaultRemoteOnly: boolean;
   defaultSort: "newest" | "salary";
@@ -238,6 +241,9 @@ export const DEFAULT_PREFS: Prefs = {
   appliedIds: [],
   push: true,
   browserNotifs: false,
+  soundEnabled: true,
+  soundTone: "chime",
+  soundVolume: 65,
   digest: true,
   defaultRemoteOnly: true,
   defaultSort: "newest",
