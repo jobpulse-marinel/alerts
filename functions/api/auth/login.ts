@@ -59,6 +59,8 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   if (
     typeof email !== "string"
     || typeof password !== "string"
+    || !email.trim()
+    || !password
     || email.length > 320
     || password.length > 1024
   ) return jsonResponse({ error: "Invalid email or password" }, 400);
@@ -85,8 +87,9 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     return jsonResponse({ error: "Security verification is temporarily unavailable" }, 503);
   }
 
-  const requestHostname = new URL(request.url).hostname;
-  if (!verification.success || verification.hostname !== requestHostname || verification.action !== "login") {
+  const requestHostname = new URL(request.url).hostname.toLowerCase();
+  const verifiedHostname = typeof verification.hostname === "string" ? verification.hostname.toLowerCase() : "";
+  if (!verification.success || verifiedHostname !== requestHostname || verification.action !== "login") {
     return jsonResponse({ error: "Security verification failed. Please try again." }, 403);
   }
 
@@ -110,7 +113,12 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
 
     await clearLoginFailures(env.AUTH_KV, normalizedEmail, ip);
     const cookie = await createSessionCookie(env.SESSION_SECRET, env.AUTH_KV);
-    return jsonResponse({ authenticated: true }, 200, { "Set-Cookie": cookie });
+    const sessionExpiresAt = Math.floor(Date.now() / 1000) + 8 * 60 * 60;
+    return jsonResponse(
+      { authenticated: true, email: env.ADMIN_EMAIL.trim(), sessionExpiresAt },
+      200,
+      { "Set-Cookie": cookie },
+    );
   } catch {
     return jsonResponse({ error: "Login security storage is temporarily unavailable. Please try again." }, 503);
   }

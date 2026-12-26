@@ -175,11 +175,18 @@ async function start() {
     }
   });
 
+  let previewSignedIn = true;
+  let previewEmail = "";
+
   app.get("/api/auth/session", async (req, res) => {
     try {
       if (!authConfigured) {
         res.setHeader("Cache-Control", "no-store, max-age=0");
-        res.json({ authenticated: true, authConfigured: false });
+        res.json({
+          authenticated: previewSignedIn,
+          authConfigured: false,
+          ...(previewSignedIn && previewEmail ? { email: previewEmail } : {}),
+        });
         return;
       }
       const webReq = await toWebRequest(req);
@@ -193,8 +200,29 @@ async function start() {
   app.post("/api/auth/login", async (req, res) => {
     try {
       if (!authConfigured) {
+        const raw = await readRawBody(req);
+        let nextEmail = "";
+        if (raw && raw.byteLength > 0) {
+          try {
+            const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)) as { email?: unknown };
+            if (typeof parsed.email === "string") {
+              const candidate = parsed.email.trim().toLowerCase();
+              if (candidate.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate)) {
+                nextEmail = candidate;
+              }
+            }
+          } catch {
+            // Keep previewEmail empty on malformed body
+          }
+        }
+        previewSignedIn = true;
+        previewEmail = nextEmail;
         res.setHeader("Cache-Control", "no-store, max-age=0");
-        res.json({ authenticated: true, authConfigured: false });
+        res.json({
+          authenticated: true,
+          authConfigured: false,
+          ...(previewEmail ? { email: previewEmail } : {}),
+        });
         return;
       }
       const webReq = await toWebRequest(req);
@@ -212,6 +240,8 @@ async function start() {
   app.post("/api/auth/logout", async (req, res) => {
     try {
       if (!authConfigured) {
+        previewSignedIn = false;
+        previewEmail = "";
         res.setHeader("Cache-Control", "no-store, max-age=0");
         res.json({ authenticated: false, authConfigured: false });
         return;

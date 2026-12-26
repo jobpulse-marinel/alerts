@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent } from "react";
 import {
   ArrowUpRightIcon,
   BellIcon,
@@ -22,6 +22,7 @@ import {
   SettingsIcon,
   TimelineIcon,
   TrashIcon,
+  UserIcon,
   VolumeIcon,
   type IconProps,
 } from "./src/components/Icons";
@@ -31,14 +32,15 @@ import { FilterBar } from "./src/components/FilterBar";
 import { JobCard } from "./src/components/JobCard";
 import { JobDetailModal } from "./src/components/JobDetailModal";
 import { JobTimeline } from "./src/components/JobTimeline";
+import { LoginScreen } from "./src/components/LoginScreen";
 import { NotificationDrawer } from "./src/components/NotificationDrawer";
+import { getInitials, ProfileSettingsCard } from "./src/components/ProfileSettingsCard";
 import {
   Button,
   ConfirmDialog,
   EmptyState,
   ErrorState,
   IconButton,
-  LoadingState,
   MetricStrip,
   SkeletonList,
   Switch,
@@ -83,23 +85,7 @@ import {
   type View,
 } from "./src/lib/types";
 
-const TURNSTILE_SITE_KEY = "0x4AAAAAAG2MZ2lo10nKXmnQ";
 const PAGE_SIZE = 30;
-
-type TurnstileApi = {
-  render: (
-    container: HTMLElement,
-    options: {
-      sitekey: string;
-      action: string;
-      callback: (token: string) => void;
-      "expired-callback": () => void;
-      "error-callback": () => void;
-    },
-  ) => string;
-  reset: (widgetId?: string) => void;
-  remove: (widgetId: string) => void;
-};
 
 type ConfirmState = {
   title: string;
@@ -141,7 +127,7 @@ const VIEW_META: Record<View, { title: string; subtitle: string }> = {
   },
   settings: {
     title: "Settings",
-    subtitle: "Notification preferences, defaults, exports, and browser data.",
+    subtitle: "Profile, session, notifications, defaults, and browser data.",
   },
 };
 
@@ -185,14 +171,8 @@ export default function App() {
 
   const [authStatus, setAuthStatus] = useState<"checking" | "signed-out" | "signed-in" | "error">("checking");
   const [authConfigured, setAuthConfigured] = useState(true);
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [loginError, setLoginError] = useState("");
-  const [loginBusy, setLoginBusy] = useState(false);
-  const [turnstileToken, setTurnstileToken] = useState("");
-  const [turnstileStatus, setTurnstileStatus] = useState<"loading" | "ready" | "error">("loading");
-  const turnstileContainer = useRef<HTMLDivElement | null>(null);
-  const turnstileWidgetId = useRef<string | null>(null);
+  const [accountEmail, setAccountEmail] = useState("");
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(null);
 
   const [editingAlertId, setEditingAlertId] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -252,136 +232,55 @@ export default function App() {
   }, [view, search, category, platformFilter, typeFilter, remoteOnly, sort, savedStatusFilter, layoutMode]);
 
   /* Session check */
-  useEffect(() => {
-    let active = true;
-    fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Unable to sign in right now.");
-        const result = (await response.json()) as { authenticated?: boolean; authConfigured?: boolean };
-        if (active) {
-          setAuthConfigured(result.authConfigured !== false);
-          setAuthStatus(result.authenticated ? "signed-in" : "signed-out");
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setAuthStatus("error");
-          setLoginError("Unable to load right now. Please try again.");
-        }
-      });
-    return () => {
-      active = false;
-    };
+  const checkSession = useCallback(async () => {
+    setAuthStatus("checking");
+    try {
+      const response = await fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error("Unable to sign in right now.");
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("Unable to sign in right now.");
+      }
+      const result = (await response.json()) as {
+        authenticated?: boolean;
+        authConfigured?: boolean;
+        email?: string;
+        sessionExpiresAt?: number;
+      };
+      setAuthConfigured(result.authConfigured !== false);
+      setAccountEmail(result.authenticated && typeof result.email === "string" ? result.email : "");
+      setSessionExpiresAt(
+        result.authenticated && typeof result.sessionExpiresAt === "number"
+          ? result.sessionExpiresAt
+          : null,
+      );
+      setAuthStatus(result.authenticated ? "signed-in" : "signed-out");
+    } catch {
+      setAuthStatus("error");
+    }
   }, []);
 
-  /* Turnstile widget (only when auth secrets are configured) */
   useEffect(() => {
-    if (authStatus !== "signed-out" || !authConfigured) return;
-    let cancelled = false;
-    const renderWidget = () => {
-      if (cancelled || !turnstileContainer.current) return;
-      const turnstile = (window as Window & { turnstile?: TurnstileApi }).turnstile;
-      if (!turnstile) {
-        setTurnstileStatus("error");
-        setLoginError("Security verification could not load. Refresh and try again.");
-        return;
-      }
-      if (turnstileWidgetId.current) turnstile.remove(turnstileWidgetId.current);
-      turnstileWidgetId.current = turnstile.render(turnstileContainer.current, {
-        sitekey: TURNSTILE_SITE_KEY,
-        action: "login",
-        callback: (token) => {
-          setTurnstileToken(token);
-          setTurnstileStatus("ready");
-        },
-        "expired-callback": () => setTurnstileToken(""),
-        "error-callback": () => {
-          setTurnstileToken("");
-          setTurnstileStatus("error");
-          setLoginError("Security verification failed. Please try again.");
-        },
-      });
-      setTurnstileStatus("ready");
-    };
-    const existing = document.querySelector<HTMLScriptElement>('script[data-jobpulse-turnstile="true"]');
-    const script = existing ?? document.createElement("script");
-    const onLoad = () => renderWidget();
-    const onError = () => {
-      if (!cancelled) {
-        setTurnstileStatus("error");
-        setLoginError("Security verification could not load. Check your connection.");
-      }
-    };
-    if ((window as Window & { turnstile?: TurnstileApi }).turnstile) renderWidget();
-    else {
-      script.addEventListener("load", onLoad);
-      script.addEventListener("error", onError);
-      if (!existing) {
-        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-        script.async = true;
-        script.defer = true;
-        script.dataset.jobpulseTurnstile = "true";
-        document.head.appendChild(script);
-      }
-    }
-    return () => {
-      cancelled = true;
-      script.removeEventListener("load", onLoad);
-      script.removeEventListener("error", onError);
-      const turnstile = (window as Window & { turnstile?: TurnstileApi }).turnstile;
-      if (turnstileWidgetId.current && turnstile) turnstile.remove(turnstileWidgetId.current);
-      turnstileWidgetId.current = null;
-      setTurnstileToken("");
-    };
-  }, [authStatus, authConfigured]);
-
-  async function submitLogin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (loginBusy) return;
-    if (authConfigured && !turnstileToken) {
-      setLoginError("Complete the security verification before signing in.");
-      return;
-    }
-    setLoginBusy(true);
-    setLoginError("");
-    try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: loginEmail, password: loginPassword, turnstileToken }),
-      });
-      const result = (await response.json()) as { error?: string; authenticated?: boolean };
-      if (!response.ok || !result.authenticated) {
-        const message =
-          response.status === 401
-            ? "Invalid email or password."
-            : "Unable to sign in right now. Please try again.";
-        throw new Error(message);
-      }
-      setLoginPassword("");
-      setAuthStatus("signed-in");
-    } catch (error) {
-      setLoginError(
-        error instanceof Error && error.message === "Invalid email or password."
-          ? error.message
-          : "Unable to sign in right now. Please try again.",
-      );
-      setTurnstileToken("");
-      const turnstile = (window as Window & { turnstile?: TurnstileApi }).turnstile;
-      if (turnstileWidgetId.current && turnstile) turnstile.reset(turnstileWidgetId.current);
-    } finally {
-      setLoginBusy(false);
-    }
-  }
+    void checkSession();
+  }, [checkSession]);
 
   async function signOut() {
     const response = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     if (!response.ok) throw new Error("Could not sign out. Please try again.");
+    setAccountEmail("");
+    setSessionExpiresAt(null);
     setAuthStatus("signed-out");
     setView("dashboard");
-    setLoginPassword("");
-    setLoginError("");
+  }
+
+  function promptSignOut() {
+    setConfirmation({
+      title: "Sign out?",
+      message: "You will need to sign in again to access JobPulse on this browser.",
+      confirmLabel: "Sign out",
+      destructive: true,
+      onConfirm: signOut,
+    });
   }
 
   /* Hydrate persisted state */
@@ -1180,102 +1079,16 @@ export default function App() {
   /* ---------- Auth Screen ---------- */
   if (authStatus !== "signed-in") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--bg)] px-5 py-12 text-[var(--ink)]">
-        <section className="w-full max-w-[380px]">
-          <div className="mb-8 flex items-center justify-center gap-2.5">
-            <BrandMark size={30} className={authStatus === "checking" || loginBusy ? "brand-pulse" : ""} />
-            <span className="text-[19px] font-semibold tracking-tight">JobPulse</span>
-          </div>
-
-          <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-7">
-            {authStatus === "checking" ? (
-              <LoadingState label="Loading JobPulse..." className="py-6" />
-            ) : authStatus === "error" ? (
-              <div className="text-center">
-                <h1 className="text-[17px] font-semibold tracking-tight">Couldn't open JobPulse</h1>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--muted)]">{loginError}</p>
-                <Button variant="primary" size="md" className="mt-5 w-full" onClick={() => window.location.reload()}>
-                  <RefreshIcon size="xs" />
-                  Try again
-                </Button>
-              </div>
-            ) : (
-              <>
-                <div className="mb-6">
-                  <h1 className="text-[19px] font-semibold tracking-tight">Sign in</h1>
-                  <p className="mt-1 text-[13px] text-[var(--muted)]">
-                    Enter your credentials to open JobPulse.
-                  </p>
-                </div>
-
-                <form className="space-y-4" onSubmit={submitLogin}>
-                  <label className="block text-[13px] font-medium text-[var(--ink)]" htmlFor="admin-email">
-                    Email
-                    <input
-                      id="admin-email"
-                      type="email"
-                      autoComplete="username"
-                      required
-                      maxLength={320}
-                      value={loginEmail}
-                      onChange={(e) => setLoginEmail(e.target.value)}
-                      placeholder="you@company.com"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[14px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--faint)] focus:border-[var(--ink)]"
-                    />
-                  </label>
-
-                  <label className="block text-[13px] font-medium text-[var(--ink)]" htmlFor="admin-password">
-                    Password
-                    <input
-                      id="admin-password"
-                      type="password"
-                      autoComplete="current-password"
-                      required
-                      maxLength={1024}
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[14px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--faint)] focus:border-[var(--ink)]"
-                    />
-                  </label>
-
-                  {authConfigured && (
-                    <>
-                      <div className="flex justify-center py-1" aria-label="Security verification">
-                        <div ref={turnstileContainer} />
-                      </div>
-                      {turnstileStatus === "loading" && (
-                        <p className="text-center text-[12px] text-[var(--faint)]" role="status">
-                          Loading verification...
-                        </p>
-                      )}
-                    </>
-                  )}
-
-                  {loginError && (
-                    <p
-                      className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-[var(--danger)]"
-                      role="alert"
-                    >
-                      {loginError}
-                    </p>
-                  )}
-
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="md"
-                    disabled={loginBusy || (authConfigured && !turnstileToken)}
-                    className="w-full"
-                  >
-                    {loginBusy ? "Signing in..." : "Sign in"}
-                  </Button>
-                </form>
-              </>
-            )}
-          </div>
-        </section>
-      </main>
+      <LoginScreen
+        authStatus={authStatus}
+        authConfigured={authConfigured}
+        onRetrySession={() => void checkSession()}
+        onSignedIn={(session) => {
+          setAccountEmail(session.email ?? "");
+          setSessionExpiresAt(session.sessionExpiresAt ?? null);
+          setAuthStatus("signed-in");
+        }}
+      />
     );
   }
 
@@ -1324,21 +1137,53 @@ export default function App() {
           })}
         </nav>
 
-        <div className="mt-auto border-t border-[var(--line)] px-2.5 pt-4">
-          <div className="flex items-center justify-between gap-2 text-[12px]">
-            <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
-              {liveOn && <span aria-hidden="true" className="live-dot" />}
-              {liveOn ? "Auto-refresh on" : "Auto-refresh off"}
-            </span>
-            <Switch
-              checked={liveOn}
-              label="Toggle automatic 15-minute feed refresh"
-              onChange={() => setLiveOn((v) => !v)}
-            />
+        <div className="mt-auto space-y-3 border-t border-[var(--line)] pt-4">
+          <div className="px-2.5">
+            <div className="flex items-center justify-between gap-2 text-[12px]">
+              <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
+                {liveOn && <span aria-hidden="true" className="live-dot" />}
+                {liveOn ? "Auto-refresh on" : "Auto-refresh off"}
+              </span>
+              <Switch
+                checked={liveOn}
+                label="Toggle automatic 15-minute feed refresh"
+                onChange={() => setLiveOn((v) => !v)}
+              />
+            </div>
+            <p className="mt-1.5 font-mono text-[11px] text-[var(--faint)] tabular-nums">
+              Updated {lastSync}
+            </p>
           </div>
-          <p className="mt-1.5 font-mono text-[11px] text-[var(--faint)] tabular-nums">
-            Updated {lastSync}
-          </p>
+
+          <div className="flex items-center gap-1.5 border-t border-[var(--line)] pt-3">
+            <button
+              type="button"
+              onClick={() => setView("settings")}
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--surface-subtle)]"
+              aria-label="Open profile settings"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] font-mono text-[11px] font-medium text-white">
+                {getInitials(prefs.profileName, accountEmail) || <UserIcon size="sm" />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[12px] font-semibold text-[var(--ink)]">
+                  {prefs.profileName.trim() || accountEmail.split("@")[0] || "Account"}
+                </span>
+                <span className="block truncate text-[11px] text-[var(--faint)]">
+                  {accountEmail || "Profile & settings"}
+                </span>
+              </span>
+            </button>
+            <IconButton
+              label="Sign out"
+              bordered={false}
+              size="sm"
+              onClick={promptSignOut}
+              className="shrink-0"
+            >
+              <LogOutIcon size="sm" />
+            </IconButton>
+          </div>
         </div>
       </aside>
 
@@ -2215,6 +2060,19 @@ export default function App() {
           {/* ---------- SETTINGS ---------- */}
           {view === "settings" && (
             <div key="settings" className="view-in mt-6 max-w-2xl space-y-6">
+              <ProfileSettingsCard
+                accountEmail={accountEmail}
+                sessionExpiresAt={sessionExpiresAt}
+                profileName={prefs.profileName ?? ""}
+                profileRole={prefs.profileRole ?? ""}
+                profileLocation={prefs.profileLocation ?? ""}
+                onSaveProfile={(next) => {
+                  updatePrefs({ ...prefs, ...next });
+                  showToast("Profile saved");
+                }}
+                onSignOutClick={promptSignOut}
+              />
+
               <section className="divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
                 <div className="flex items-center justify-between gap-4 px-5 py-4">
                   <div>
@@ -2463,33 +2321,6 @@ export default function App() {
                   </Button>
                 </div>
               </section>
-
-              {authConfigured && (
-                <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4">
-                  <div>
-                    <h2 className="text-[14px] font-semibold text-[var(--ink)]">Session</h2>
-                    <p className="mt-0.5 text-[12px] text-[var(--faint)]">
-                      Sign out of this browser session.
-                    </p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() =>
-                      setConfirmation({
-                        title: "Sign out?",
-                        message: "You will need to sign in again to access JobPulse on this browser.",
-                        confirmLabel: "Sign out",
-                        destructive: true,
-                        onConfirm: signOut,
-                      })
-                    }
-                  >
-                    <LogOutIcon size="xs" />
-                    Sign out
-                  </Button>
-                </section>
-              )}
             </div>
           )}
         </main>

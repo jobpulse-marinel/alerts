@@ -73,6 +73,9 @@ export type Prefs = {
   defaultSort: "newest" | "salary";
   minMatch: number;
   aboveOnly: boolean;
+  profileName: string;
+  profileRole: string;
+  profileLocation: string;
 };
 
 export type SavedEntry = {
@@ -249,6 +252,9 @@ export const DEFAULT_PREFS: Prefs = {
   defaultSort: "newest",
   minMatch: 85,
   aboveOnly: false,
+  profileName: "",
+  profileRole: "",
+  profileLocation: "",
 };
 
 export function postedLabel(mins: number): string {

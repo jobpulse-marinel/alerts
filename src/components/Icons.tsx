@@ -104,6 +104,9 @@ export const UI_ICON_PATHS: Record<string, string> = {
   mail: "/icons/mail.svg",
   volume: "/icons/volume.svg",
   "volume-off": "/icons/volume-off.svg",
+  eye: "/icons/eye.svg",
+  "eye-off": "/icons/eye-off.svg",
+  user: "/icons/user.svg",
 };
 
 /* ---------- Brand Mark ---------- */
@@ -454,6 +457,35 @@ export function VolumeOffIcon(props: IconProps) {
     <SvgBase {...props}>
       <path d="M11 5.5 6.5 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.5L11 18.5v-13Z" />
       <path d="m16 9.5 5 5M21 9.5l-5 5" />
+    </SvgBase>
+  );
+}
+
+export function EyeIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="2.75" />
+    </SvgBase>
+  );
+}
+
+export function EyeOffIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M10.5 6A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17.2 17.2 0 0 1-2.5 3.4" />
+      <path d="M14.2 14.2a3 3 0 0 1-4.4-4.1" />
+      <path d="M6.3 6.8A16.5 16.5 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.8 0 3.4-.5 4.8-1.3" />
+      <path d="m4 4 16 16" />
+    </SvgBase>
+  );
+}
+
+export function UserIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M5 19.5a7 7 0 0 1 14 0" />
     </SvgBase>
   );
 }

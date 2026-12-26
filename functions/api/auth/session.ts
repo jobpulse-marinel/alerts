@@ -1,6 +1,6 @@
 import {
+  getSessionInfo,
   hasAuthConfig,
-  hasValidSession,
   jsonResponse,
   type AuthEnv,
   type PagesFunction,
@@ -9,7 +9,14 @@ import {
 export const onRequestGet: PagesFunction<AuthEnv> = async ({ request, env }) => {
   if (!hasAuthConfig(env)) return jsonResponse({ error: "Login security is not configured" }, 503);
   try {
-    return jsonResponse({ authenticated: await hasValidSession(request, env.SESSION_SECRET, env.AUTH_KV) });
+    const session = await getSessionInfo(request, env.SESSION_SECRET, env.AUTH_KV);
+    if (!session) return jsonResponse({ authenticated: false, authConfigured: true });
+    return jsonResponse({
+      authenticated: true,
+      authConfigured: true,
+      email: env.ADMIN_EMAIL.trim(),
+      sessionExpiresAt: session.expiresAt,
+    });
   } catch {
     return jsonResponse({ error: "Session verification is temporarily unavailable" }, 503);
   }

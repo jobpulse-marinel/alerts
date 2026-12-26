@@ -40,7 +40,15 @@ export function jsonResponse(data: unknown, status = 200, headers: HeadersInit =
   });
 }
 
-export function hasAuthConfig(env: AuthEnv): env is Required<AuthEnv> {
+export type ConfiguredAuthEnv = AuthEnv & {
+  ADMIN_EMAIL: string;
+  ADMIN_PASSWORD: string;
+  SESSION_SECRET: string;
+  TURNSTILE_SECRET_KEY: string;
+  AUTH_KV: KVNamespaceLike;
+};
+
+export function hasAuthConfig(env: AuthEnv): env is ConfiguredAuthEnv {
   return Boolean(
     env.ADMIN_EMAIL?.trim()
     && env.ADMIN_PASSWORD
@@ -127,14 +135,24 @@ export async function createSessionCookie(secret: string, kv: KVNamespaceLike) {
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_TTL_SECONDS}`;
 }
 
-export async function hasValidSession(request: Request, secret: string, kv: KVNamespaceLike) {
+export async function getSessionInfo(
+  request: Request,
+  secret: string,
+  kv: KVNamespaceLike,
+): Promise<{ issuedAt: number; expiresAt: number } | null> {
   const claims = await readSessionClaims(request, secret);
-  if (!claims) return false;
+  if (!claims) return null;
   try {
-    return (await kv.get(`session:${claims.sid}`)) === "1";
+    const active = (await kv.get(`session:${claims.sid}`)) === "1";
+    if (!active) return null;
+    return { issuedAt: claims.issuedAt, expiresAt: claims.expiresAt };
   } catch {
-    return false;
+    return null;
   }
+}
+
+export async function hasValidSession(request: Request, secret: string, kv: KVNamespaceLike) {
+  return (await getSessionInfo(request, secret, kv)) !== null;
 }
 
 export async function revokeSession(request: Request, secret: string, kv: KVNamespaceLike) {
