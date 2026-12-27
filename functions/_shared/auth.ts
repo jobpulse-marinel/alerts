@@ -77,8 +77,6 @@ export function jsonResponse(data: unknown, status = 200, headers: HeadersInit =
 }
 
 export type ConfiguredAuthEnv = AuthEnv & {
-  ADMIN_EMAIL: string;
-  ADMIN_PASSWORD?: string;
   SESSION_SECRET: string;
   TURNSTILE_SECRET_KEY: string;
   AUTH_KV: KVNamespaceLike;
