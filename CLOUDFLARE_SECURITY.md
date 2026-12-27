@@ -7,7 +7,7 @@
 - Production branch: `main`
 - Production host: `https://alerts-dzx.pages.dev`
 - GitHub source: `jobpulse-marinel/alerts`
-- CI checks: `.github/workflows/ci.yml` (lockfile-aware `bun install --frozen-lockfile` / `npm ci`, `npx tsc -b`, `npm run build`, and `dist/` artifact verification on Node 22)
+- CI checks: `.github/workflows/ci.yml` (lockfile-aware Bun install or `npm install --no-audit --no-fund`, `npx tsc -b`, `npm run build`, and `dist/` artifact verification on Node 22)
 - Edge routing: `public/_routes.json` sends only `/api/*` through Pages Functions; static assets serve directly with `public/_headers`
 
 ## Production secrets and bindings
@@ -24,7 +24,18 @@ Secret values are never stored in Git, `wrangler.toml.example`, or client bundle
 | `ALERT_FROM_EMAIL` | Optional | Verified sender address for outgoing alert emails |
 | `ALERT_TO_EMAIL` | Optional | Default recipient address when omitted from send requests |
 
-Optional public build-time variable: `VITE_TURNSTILE_SITE_KEY` overrides the public Turnstile widget site key rendered on the login page (never a secret).
+Optional public build-time variable: `VITE_TURNSTILE_SITE_KEY` overrides the public Turnstile widget site key rendered on the login page (never a secret). The current production login widget is **JobPulse Admin Login** with sitekey `0x4AAAAAAG2MZ2lo10nKXmnQ`, and its allowed hostname is `alerts-dzx.pages.dev`. The frontend default matches this sitekey, so no override is required unless the widget is deliberately replaced.
+
+### Exact production auth setup
+
+In **Workers & Pages → alerts → Settings → Variables and Secrets → Production**, create these as encrypted **Secret** values (not plaintext variables):
+
+- `ADMIN_EMAIL`: the administrator login email.
+- `ADMIN_PASSWORD`: the administrator login password.
+- `SESSION_SECRET`: a unique random value of at least 32 characters. Generate one locally with `openssl rand -base64 48`; do not commit it or paste it into chat.
+- `TURNSTILE_SECRET_KEY`: the secret key belonging to the **JobPulse Admin Login** widget above. Do not use the public sitekey as the secret, and do not use a secret from another Turnstile widget.
+
+The Turnstile widget must allow `alerts-dzx.pages.dev`; the backend additionally requires Siteverify `success: true`, hostname equality with the request hostname, and action `login`. After saving any secret, trigger a new production deployment: Pages applies changed environment variables and secrets on the next deployment. Verify `/api/health` reports `adminEmail`, `adminPassword`, `sessionSecret`, `turnstileSecret`, and `authKv` as `true` before testing the login flow.
 
 | Binding | Cloudflare resource | Purpose |
 | --- | --- | --- |
