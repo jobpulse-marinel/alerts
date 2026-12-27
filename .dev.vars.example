@@ -1,7 +1,48 @@
-ADMIN_EMAIL=admin@example.com
-ADMIN_PASSWORD=replace-with-a-long-random-password
+# Administrator slot 1 (configure a matching email + password pair)
+# ADMIN1_NAME=Administrator 1
+# ADMIN1_EMAIL=admin1@example.com
+# ADMIN1_PASSWORD=replace-with-a-long-random-password
+# Administrator slot 2 (configure a matching email + password pair)
+# ADMIN2_NAME=Administrator 2
+# ADMIN2_EMAIL=admin2@example.com
+# ADMIN2_PASSWORD=replace-with-a-long-random-password
+# Administrator slot 3 (configure a matching email + password pair)
+# ADMIN3_NAME=Administrator 3
+# ADMIN3_EMAIL=admin3@example.com
+# ADMIN3_PASSWORD=replace-with-a-long-random-password
+# Administrator slot 4 (configure a matching email + password pair)
+# ADMIN4_NAME=Administrator 4
+# ADMIN4_EMAIL=admin4@example.com
+# ADMIN4_PASSWORD=replace-with-a-long-random-password
+# Administrator slot 5 (configure a matching email + password pair)
+# ADMIN5_NAME=Administrator 5
+# ADMIN5_EMAIL=admin5@example.com
+# ADMIN5_PASSWORD=replace-with-a-long-random-password
+# Administrator slot 6 (configure a matching email + password pair)
+# ADMIN6_NAME=Administrator 6
+# ADMIN6_EMAIL=admin6@example.com
+# ADMIN6_PASSWORD=replace-with-a-long-random-password
+# Administrator slot 7 (configure a matching email + password pair)
+# ADMIN7_NAME=Administrator 7
+# ADMIN7_EMAIL=admin7@example.com
+# ADMIN7_PASSWORD=replace-with-a-long-random-password
+# Administrator slot 8 (configure a matching email + password pair)
+# ADMIN8_NAME=Administrator 8
+# ADMIN8_EMAIL=admin8@example.com
+# ADMIN8_PASSWORD=replace-with-a-long-random-password
+# Administrator slot 9 (configure a matching email + password pair)
+# ADMIN9_NAME=Administrator 9
+# ADMIN9_EMAIL=admin9@example.com
+# ADMIN9_PASSWORD=replace-with-a-long-random-password
+# Administrator slot 10 (configure a matching email + password pair)
+# ADMIN10_NAME=Administrator 10
+# ADMIN10_EMAIL=admin10@example.com
+# ADMIN10_PASSWORD=replace-with-a-long-random-password
 SESSION_SECRET=replace-with-output-from-openssl-rand-base64-32
 TURNSTILE_SECRET_KEY=replace-with-your-local-turnstile-secret
+# Optional legacy single-admin migration fallback (used only if no ADMIN1..ADMIN10 pairs exist)
+# ADMIN_EMAIL=admin@example.com
+# ADMIN_PASSWORD=replace-with-a-long-random-password
 # Optional SMTP delivery for alert emails, OTP verification codes, and test emails
 # Use port 465 (implicit TLS / smtps://) or 587 (STARTTLS). Cloudflare blocks port 25.
 SMTP_SERVER=smtp.example.com:587

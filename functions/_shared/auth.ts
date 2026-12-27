@@ -9,6 +9,36 @@ export interface KVNamespaceLike {
 export type AuthEnv = {
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD?: string;
+  ADMIN1_EMAIL?: string;
+  ADMIN1_PASSWORD?: string;
+  ADMIN1_NAME?: string;
+  ADMIN2_EMAIL?: string;
+  ADMIN2_PASSWORD?: string;
+  ADMIN2_NAME?: string;
+  ADMIN3_EMAIL?: string;
+  ADMIN3_PASSWORD?: string;
+  ADMIN3_NAME?: string;
+  ADMIN4_EMAIL?: string;
+  ADMIN4_PASSWORD?: string;
+  ADMIN4_NAME?: string;
+  ADMIN5_EMAIL?: string;
+  ADMIN5_PASSWORD?: string;
+  ADMIN5_NAME?: string;
+  ADMIN6_EMAIL?: string;
+  ADMIN6_PASSWORD?: string;
+  ADMIN6_NAME?: string;
+  ADMIN7_EMAIL?: string;
+  ADMIN7_PASSWORD?: string;
+  ADMIN7_NAME?: string;
+  ADMIN8_EMAIL?: string;
+  ADMIN8_PASSWORD?: string;
+  ADMIN8_NAME?: string;
+  ADMIN9_EMAIL?: string;
+  ADMIN9_PASSWORD?: string;
+  ADMIN9_NAME?: string;
+  ADMIN10_EMAIL?: string;
+  ADMIN10_PASSWORD?: string;
+  ADMIN10_NAME?: string;
   SESSION_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
   SMTP_SERVER?: string;
@@ -47,17 +77,33 @@ export function jsonResponse(data: unknown, status = 200, headers: HeadersInit =
 }
 
 export type ConfiguredAuthEnv = AuthEnv & {
-  ADMIN_EMAIL: string;
-  ADMIN_PASSWORD: string;
   SESSION_SECRET: string;
   TURNSTILE_SECRET_KEY: string;
   AUTH_KV: KVNamespaceLike;
 };
 
+export type AdminAccount = { email: string; password: string; name: string };
+
+export function getAdminAccounts(env: AuthEnv): AdminAccount[] {
+  const accounts: AdminAccount[] = [];
+  for (let index = 1; index <= 10; index += 1) {
+    const email = env[`ADMIN${index}_EMAIL` as keyof AuthEnv];
+    const password = env[`ADMIN${index}_PASSWORD` as keyof AuthEnv];
+    const name = env[`ADMIN${index}_NAME` as keyof AuthEnv];
+    if (typeof email === "string" && email.trim() && typeof password === "string" && password) {
+      accounts.push({ email: email.trim(), password, name: typeof name === "string" && name.trim() ? name.trim() : `Admin ${index}` });
+    }
+  }
+  // Backward compatibility while migrating the original single-admin deployment.
+  if (accounts.length === 0 && env.ADMIN_EMAIL?.trim() && env.ADMIN_PASSWORD) {
+    accounts.push({ email: env.ADMIN_EMAIL.trim(), password: env.ADMIN_PASSWORD, name: "Administrator" });
+  }
+  return accounts;
+}
+
 export function hasAuthConfig(env: AuthEnv): env is ConfiguredAuthEnv {
   return Boolean(
-    env.ADMIN_EMAIL?.trim()
-    && env.ADMIN_PASSWORD
+    getAdminAccounts(env).length > 0
     && env.SESSION_SECRET
     && env.SESSION_SECRET.length >= 32
     && env.TURNSTILE_SECRET_KEY
@@ -128,7 +174,7 @@ async function readSessionClaims(request: Request, secret: string): Promise<Sess
   }
 }
 
-export async function createSessionCookie(secret: string, kv: KVNamespaceLike) {
+export async function createSessionCookie(secret: string, kv: KVNamespaceLike, accountEmail: string) {
   const issuedAt = Math.floor(Date.now() / 1000);
   const sidBytes = crypto.getRandomValues(new Uint8Array(32));
   const sid = toBase64Url(sidBytes);
@@ -136,7 +182,7 @@ export async function createSessionCookie(secret: string, kv: KVNamespaceLike) {
   const payload = toBase64Url(encoder.encode(JSON.stringify(claims)));
   const signature = await crypto.subtle.sign("HMAC", await signingKey(secret), encoder.encode(payload));
 
-  await kv.put(`session:${sid}`, "1", { expirationTtl: SESSION_TTL_SECONDS });
+  await kv.put(`session:${sid}`, accountEmail, { expirationTtl: SESSION_TTL_SECONDS });
   const token = `${payload}.${toBase64Url(new Uint8Array(signature))}`;
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_TTL_SECONDS}`;
 }
@@ -145,13 +191,13 @@ export async function getSessionInfo(
   request: Request,
   secret: string,
   kv: KVNamespaceLike,
-): Promise<{ issuedAt: number; expiresAt: number } | null> {
+): Promise<{ issuedAt: number; expiresAt: number; email: string } | null> {
   const claims = await readSessionClaims(request, secret);
   if (!claims) return null;
   try {
-    const active = (await kv.get(`session:${claims.sid}`)) === "1";
-    if (!active) return null;
-    return { issuedAt: claims.issuedAt, expiresAt: claims.expiresAt };
+    const accountEmail = await kv.get(`session:${claims.sid}`);
+    if (!accountEmail) return null;
+    return { issuedAt: claims.issuedAt, expiresAt: claims.expiresAt, email: accountEmail === "1" ? "" : accountEmail };
   } catch {
     return null;
   }

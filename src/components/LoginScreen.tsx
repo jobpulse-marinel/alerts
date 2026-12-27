@@ -315,7 +315,7 @@ export function LoginScreen({
               </h1>
               <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--muted)]">
                 {authErrorKind === "setup"
-                  ? "Production login is not configured. In Cloudflare Pages → alerts → Settings → Variables and Secrets → Production, set ADMIN_EMAIL, ADMIN_PASSWORD, SESSION_SECRET (at least 32 characters), and TURNSTILE_SECRET_KEY. Save, then trigger a new deployment."
+                  ? "Production login is not configured. In Cloudflare Pages → alerts → Settings → Variables and Secrets → Production, configure one or more administrator pairs (ADMIN1_EMAIL / ADMIN1_PASSWORD through ADMIN10_EMAIL / ADMIN10_PASSWORD), SESSION_SECRET (at least 32 characters), TURNSTILE_SECRET_KEY, and AUTH_KV. Save, then deploy again."
                   : authErrorKind === "unavailable"
                     ? "The sign-in service is temporarily unavailable. Please wait a moment and try again."
                     : "The sign-in service could not be reached. Check your connection and retry."}
@@ -337,7 +337,7 @@ export function LoginScreen({
                   Sign in
                 </h1>
                 <p className="mt-1 text-[13px] text-[var(--muted)]">
-                  Enter your credentials to continue.
+                  Sign in with your assigned administrator email and password.
                 </p>
               </div>
 

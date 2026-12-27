@@ -3,6 +3,7 @@ import {
   constantTimeEqual,
   createSessionCookie,
   hasValidSession,
+  getAdminAccounts,
   isSameOrigin,
   jsonResponse,
   type AuthEnv,
@@ -113,15 +114,16 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   }
 
   if (purpose === "login") {
-    const adminEmail = env.ADMIN_EMAIL?.trim().toLowerCase() ?? "";
-    if (!adminEmail || !constantTimeEqual(normalizedEmail, adminEmail)) {
+    const adminAccount = getAdminAccounts(env).find((account) => constantTimeEqual(normalizedEmail, account.email.toLowerCase()));
+    const adminEmail = adminAccount?.email.toLowerCase() ?? "";
+    if (!adminAccount) {
       return jsonResponse({ error: "Invalid or expired verification code." }, 401);
     }
     try {
       await clearLoginFailures(env.AUTH_KV, normalizedEmail, clientIp(request));
-      const cookie = await createSessionCookie(env.SESSION_SECRET, env.AUTH_KV);
+      const cookie = await createSessionCookie(env.SESSION_SECRET, env.AUTH_KV, adminAccount.email);
       return jsonResponse(
-        { authenticated: true, email: adminEmail },
+        { authenticated: true, email: adminAccount.email, name: adminAccount.name },
         200,
         { "Set-Cookie": cookie },
       );
