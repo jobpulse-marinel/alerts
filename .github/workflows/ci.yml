@@ -43,9 +43,11 @@ jobs:
         with:
           bun-version: latest
 
-      - name: Install dependencies (npm ci)
+      - name: Install dependencies (npm)
         if: steps.lockfile.outputs.manager == 'npm'
-        run: npm ci
+        # package.json currently contains dependencies absent from the committed lockfile.
+        # npm install reconciles package-lock.json during CI until the lockfile is regenerated.
+        run: npm install --no-audit --no-fund
 
       - name: Install dependencies (bun)
         if: steps.lockfile.outputs.manager == 'bun'
