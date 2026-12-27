@@ -12,7 +12,7 @@
 
 ## Production secrets and bindings
 
-Secret values are never stored in Git, `wrangler.toml`, or client bundles.
+Secret values are never stored in Git, `wrangler.toml.example`, or client bundles.
 
 | Secret name | Required | Purpose |
 | --- | --- | --- |

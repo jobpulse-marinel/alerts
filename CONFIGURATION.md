@@ -10,7 +10,7 @@ Complete reference for all environment variables, Cloudflare bindings, routing/s
 
 Set these in **Cloudflare Dashboard → Workers & Pages → alerts → Settings → Variables and Secrets** under **Production** (or via `npx wrangler pages secret put <NAME>`). For local Wrangler testing, copy `.dev.vars.example` to `.dev.vars` (gitignored).
 
-**Never prefix secrets with `VITE_`** and never commit real values to Git or `wrangler.toml`.
+**Never prefix secrets with `VITE_`** and never commit real values to Git or Wrangler config files.
 
 ### Required for authentication
 
@@ -71,7 +71,7 @@ Keep production KV bindings out of **Preview** so untrusted pull-request preview
 
 | File | Purpose |
 | --- | --- |
-| `wrangler.toml` | Cloudflare Pages project name (`alerts`), `pages_build_output_dir = "dist"`, `compatibility_date = "2024-12-01"`, and documented binding/secret names |
+| `wrangler.toml.example` | Optional Wrangler template (intentionally not named `wrangler.toml` so Cloudflare Pages keeps Dashboard-managed KV bindings and secrets instead of overriding them) |
 | `public/_routes.json` | Limits Pages Functions invocation to `["/api/*"]` so static files serve straight from the edge CDN |
 | `public/_headers` | Security headers (CSP, HSTS, X-Frame-Options, COOP/CORP, Permissions-Policy) and cache policies for static assets |
 | `functions/_middleware.ts` | Applies the exact same security headers to all `/api/*` Function responses |

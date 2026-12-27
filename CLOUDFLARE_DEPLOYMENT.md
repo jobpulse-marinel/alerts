@@ -13,7 +13,7 @@ This guide deploys the JobPulse dashboard and its Cloudflare Pages Functions to 
 - HTML + plain-text alert email preview endpoint (`POST /api/notifications/preview`) aligned with the dashboard design
 - Alert email delivery endpoint (`POST /api/notifications/send`) powered by Resend with per-posting and digest modes and 7-day KV deduplication
 - `public/_routes.json` routing only `/api/*` through Functions so static assets serve directly from the edge with `public/_headers`
-- `wrangler.toml` for Cloudflare Pages builds and `.github/workflows/ci.yml` for GitHub Actions CI checks
+- `wrangler.toml.example` (optional template; no root `wrangler.toml` so Cloudflare Pages preserves Dashboard-managed KV bindings) and `.github/workflows/ci.yml` for GitHub Actions CI checks
 
 Saved jobs, alerts, and preferences persist locally in browser storage (`localStorage`) by default, and optionally sync to a separately deployed compatible records API via `VITE_API_BASE_URL`.
 

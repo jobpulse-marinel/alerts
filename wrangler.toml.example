@@ -1,0 +1,40 @@
+# Optional Wrangler template for JobPulse (Cloudflare Pages)
+#
+# Why this is `.example` instead of `wrangler.toml`:
+# In Cloudflare Pages, committing a root `wrangler.toml` with
+# `pages_build_output_dir = "dist"` switches the project to file-based config,
+# which can override or clear KV bindings configured in the Cloudflare Dashboard.
+#
+# Keep all Production/Preview secrets and KV bindings in the Cloudflare Dashboard
+# (Workers & Pages -> alerts -> Settings), OR copy this file to `wrangler.toml`,
+# uncomment your real KV namespace IDs (plus `preview_id` for preview builds),
+# and manage bindings strictly from code.
+#
+# Never commit real secrets or API keys to this file.
+
+name = "alerts"
+pages_build_output_dir = "dist"
+compatibility_date = "2024-12-01"
+
+# [[kv_namespaces]]
+# binding = "AUTH_KV"
+# id = "YOUR_PRODUCTION_AUTH_KV_NAMESPACE_ID"
+# preview_id = "YOUR_PREVIEW_AUTH_KV_NAMESPACE_ID"
+#
+# [[kv_namespaces]]
+# binding = "JOBS_CACHE_KV"
+# id = "YOUR_PRODUCTION_JOBS_CACHE_KV_NAMESPACE_ID"
+# preview_id = "YOUR_PREVIEW_JOBS_CACHE_KV_NAMESPACE_ID"
+#
+# Runtime secrets (set in Cloudflare Dashboard or `npx wrangler pages secret put <NAME>`):
+#   - ADMIN_EMAIL
+#   - ADMIN_PASSWORD
+#   - SESSION_SECRET (32+ random characters)
+#   - TURNSTILE_SECRET_KEY
+#   - RESEND_API_KEY (optional, enables live HTML email alerts)
+#   - ALERT_FROM_EMAIL (optional, verified Resend sender address)
+#   - ALERT_TO_EMAIL (optional, default alert recipient email)
+#
+# Optional build-time variables:
+#   - VITE_TURNSTILE_SITE_KEY (public Turnstile site key override)
+#   - VITE_API_BASE_URL (optional external records API origin)
