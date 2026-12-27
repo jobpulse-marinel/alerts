@@ -16,8 +16,8 @@ Set these in **Cloudflare Dashboard → Workers & Pages → alerts → Settings 
 
 | Variable | Required | Format / Constraint | Purpose |
 | --- | --- | --- | --- |
-| `ADMIN_EMAIL` | Yes | Valid email address | Single admin sign-in email (compared case-insensitively in constant time) |
-| `ADMIN_PASSWORD` | Yes | Long random string | Admin password (compared server-side in constant time) |
+| `ADMIN1_EMAIL` … `ADMIN10_EMAIL` | At least one pair | Valid email address | Individual administrator sign-in email (case-insensitive comparison) |
+| `ADMIN1_PASSWORD` … `ADMIN10_PASSWORD` | Required for each configured email | Long random string | Independent administrator password (server-side constant-time comparison) |
 | `SESSION_SECRET` | Yes | **32+ random characters** | HMAC-SHA-256 signing key for `__Host-jobpulse_session` cookies |
 | `TURNSTILE_SECRET_KEY` | Yes | Cloudflare Turnstile secret | Server-side verification key for `/turnstile/v0/siteverify` |
 
@@ -27,7 +27,7 @@ Generate a strong `SESSION_SECRET`:
 openssl rand -base64 32
 ```
 
-All four variables plus the `AUTH_KV` binding must be present for `hasAuthConfig()` to enable login enforcement on Cloudflare Pages. If any required value is missing or `SESSION_SECRET` is shorter than 32 characters, auth endpoints return HTTP `503`.
+At least one matching administrator email/password pair, plus `SESSION_SECRET`, `TURNSTILE_SECRET_KEY`, and the `AUTH_KV` binding, must be present for `hasAuthConfig()` to enable login enforcement. Configure up to ten independent accounts using matching `ADMIN1_*` through `ADMIN10_*` variables. Optional `ADMIN1_NAME` … `ADMIN10_NAME` values label the accounts. Legacy `ADMIN_EMAIL` / `ADMIN_PASSWORD` remain supported for migration. If any required value is missing or `SESSION_SECRET` is shorter than 32 characters, auth endpoints return HTTP `503`.
 
 ### Optional for SMTP email alerts, OTP verification codes, and test emails
 
@@ -38,7 +38,7 @@ All four variables plus the `AUTH_KV` binding must be present for `hasAuthConfig
 | `SMTP_PASSWORD` | Optional | App password / SMTP token | SMTP authentication password (never logged or returned) |
 | `SMTP_PORT` | Optional | `587` or `465` | Optional port override when not included in `SMTP_SERVER` |
 | `ALERT_FROM_EMAIL` | Optional | `JobPulse <alerts@yourdomain.com>` | Optional sender header override (defaults to `SMTP_USERNAME`) |
-| `ALERT_TO_EMAIL` | Optional | `you@example.com` | Default recipient when omitted in send/test requests (falls back to `ADMIN_EMAIL` / sender) |
+| `ALERT_TO_EMAIL` | Optional | `you@example.com` | Default recipient when omitted in send/test requests (falls back to the legacy `ADMIN_EMAIL` / sender) |
 
 - Always use encrypted ports: **587** (`STARTTLS`) or **465** (implicit TLS). Cloudflare blocks outbound port `25`.
 - On Cloudflare Pages Functions, SMTP uses native `cloudflare:sockets` with zero external packages. On Node.js (`server.ts`), it uses built-in `node:net` and `node:tls`.
