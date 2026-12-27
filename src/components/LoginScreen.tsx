@@ -315,10 +315,10 @@ export function LoginScreen({
               </h1>
               <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--muted)]">
                 {authErrorKind === "setup"
-                  ? "Finish setting up access for this deployment, then try again."
+                  ? "Production login is not configured. In Cloudflare Pages → alerts → Settings → Variables and Secrets → Production, set ADMIN_EMAIL, ADMIN_PASSWORD, SESSION_SECRET (at least 32 characters), and TURNSTILE_SECRET_KEY. Save, then trigger a new deployment."
                   : authErrorKind === "unavailable"
-                    ? "Please wait a moment and try again."
-                    : "Please check your connection and try again."}
+                    ? "The sign-in service is temporarily unavailable. Please wait a moment and try again."
+                    : "The sign-in service could not be reached. Check your connection and retry."}
               </p>
               <Button
                 variant="primary"
