@@ -170,6 +170,7 @@ export default function App() {
   const [confirmationBusy, setConfirmationBusy] = useState(false);
 
   const [authStatus, setAuthStatus] = useState<"checking" | "signed-out" | "signed-in" | "error">("checking");
+  const [authErrorKind, setAuthErrorKind] = useState<"network" | "setup" | "unavailable">("network");
   const [authConfigured, setAuthConfigured] = useState(true);
   const [accountEmail, setAccountEmail] = useState("");
   const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(null);
@@ -234,19 +235,57 @@ export default function App() {
   /* Session check */
   const checkSession = useCallback(async () => {
     setAuthStatus("checking");
+    setAuthErrorKind("network");
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 12000);
     try {
-      const response = await fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" });
-      if (!response.ok) throw new Error("Unable to sign in right now.");
+      const response = await fetch("/api/auth/session", {
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: controller.signal,
+      });
       const contentType = response.headers.get("content-type") ?? "";
-      if (!contentType.includes("application/json")) {
-        throw new Error("Unable to sign in right now.");
-      }
-      const result = (await response.json()) as {
+      const isJson = contentType.includes("application/json");
+      let result: {
         authenticated?: boolean;
         authConfigured?: boolean;
         email?: string;
         sessionExpiresAt?: number;
-      };
+        code?: string;
+      } | null = null;
+      if (isJson) {
+        try {
+          result = (await response.json()) as {
+            authenticated?: boolean;
+            authConfigured?: boolean;
+            email?: string;
+            sessionExpiresAt?: number;
+            code?: string;
+          };
+        } catch {
+          result = null;
+        }
+      }
+
+      if (!response.ok) {
+        if (result?.code === "auth_not_configured" || result?.authConfigured === false) {
+          setAuthConfigured(false);
+          setAuthErrorKind("setup");
+        } else if (result?.code === "auth_unavailable" || response.status >= 500) {
+          setAuthErrorKind("unavailable");
+        } else {
+          setAuthErrorKind("network");
+        }
+        setAuthStatus("error");
+        return;
+      }
+
+      if (!result) {
+        setAuthErrorKind("network");
+        setAuthStatus("error");
+        return;
+      }
+
       setAuthConfigured(result.authConfigured !== false);
       setAccountEmail(result.authenticated && typeof result.email === "string" ? result.email : "");
       setSessionExpiresAt(
@@ -256,7 +295,10 @@ export default function App() {
       );
       setAuthStatus(result.authenticated ? "signed-in" : "signed-out");
     } catch {
+      setAuthErrorKind("network");
       setAuthStatus("error");
+    } finally {
+      window.clearTimeout(timeoutId);
     }
   }, []);
 
@@ -1081,6 +1123,7 @@ export default function App() {
     return (
       <LoginScreen
         authStatus={authStatus}
+        authErrorKind={authErrorKind}
         authConfigured={authConfigured}
         onRetrySession={() => void checkSession()}
         onSignedIn={(session) => {

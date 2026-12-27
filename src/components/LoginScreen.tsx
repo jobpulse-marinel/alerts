@@ -42,6 +42,7 @@ function removeTurnstileWidget(widgetId: string | null) {
 
 export interface LoginScreenProps {
   authStatus: "checking" | "signed-out" | "error";
+  authErrorKind?: "network" | "setup" | "unavailable";
   authConfigured: boolean;
   onRetrySession: () => void;
   onSignedIn: (session: { email?: string; sessionExpiresAt?: number | null }) => void;
@@ -49,6 +50,7 @@ export interface LoginScreenProps {
 
 export function LoginScreen({
   authStatus,
+  authErrorKind = "network",
   authConfigured,
   onRetrySession,
   onSignedIn,
@@ -223,7 +225,7 @@ export function LoginScreen({
         }),
       });
 
-      let result: { authenticated?: boolean; email?: string; sessionExpiresAt?: number; error?: string } | null = null;
+      let result: { authenticated?: boolean; email?: string; sessionExpiresAt?: number; code?: string; error?: string } | null = null;
       const contentType = response.headers.get("content-type") ?? "";
       if (contentType.includes("application/json")) {
         try {
@@ -231,6 +233,7 @@ export function LoginScreen({
             authenticated?: boolean;
             email?: string;
             sessionExpiresAt?: number;
+            code?: string;
             error?: string;
           };
         } catch {
@@ -249,7 +252,9 @@ export function LoginScreen({
         return;
       }
 
-      if (response.status === 401) {
+      if (result?.code === "auth_not_configured") {
+        setError("Sign-in isn't ready yet for this deployment.");
+      } else if (response.status === 401) {
         setError("Incorrect email or password.");
       } else if (response.status === 429) {
         setError("Too many attempts. Please wait 15 minutes and try again.");
@@ -302,10 +307,18 @@ export function LoginScreen({
                 <AlertIcon size="md" />
               </div>
               <h1 className="text-[17px] font-semibold tracking-tight text-[var(--ink)]">
-                Couldn't open JobPulse
+                {authErrorKind === "setup"
+                  ? "Sign-in isn't ready yet"
+                  : authErrorKind === "unavailable"
+                    ? "Sign-in is temporarily unavailable"
+                    : "Couldn't open JobPulse"}
               </h1>
               <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--muted)]">
-                Please check your connection and try again.
+                {authErrorKind === "setup"
+                  ? "Finish setting up access for this deployment, then try again."
+                  : authErrorKind === "unavailable"
+                    ? "Please wait a moment and try again."
+                    : "Please check your connection and try again."}
               </p>
               <Button
                 variant="primary"

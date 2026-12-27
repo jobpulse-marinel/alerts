@@ -7,7 +7,8 @@
 - Production branch: `main`
 - Production host: `https://alerts-dzx.pages.dev`
 - GitHub source: `jobpulse-marinel/alerts`
-- CI checks: `.github/workflows/ci.yml` (`npm ci`, `npx tsc -b`, `npm run build` on Node 22)
+- CI checks: `.github/workflows/ci.yml` (lockfile-aware `bun install --frozen-lockfile` / `npm ci`, `npx tsc -b`, `npm run build`, and `dist/` artifact verification on Node 22)
+- Edge routing: `public/_routes.json` sends only `/api/*` through Pages Functions; static assets serve directly with `public/_headers`
 
 ## Production secrets and bindings
 
@@ -23,6 +24,8 @@ Secret values are never stored in Git, `wrangler.toml`, or client bundles.
 | `ALERT_FROM_EMAIL` | Optional | Verified sender address for outgoing alert emails |
 | `ALERT_TO_EMAIL` | Optional | Default recipient address when omitted from send requests |
 
+Optional public build-time variable: `VITE_TURNSTILE_SITE_KEY` overrides the public Turnstile widget site key rendered on the login page (never a secret).
+
 | Binding | Cloudflare resource | Purpose |
 | --- | --- | --- |
 | `AUTH_KV` | `JobPulse Auth Security` | Revocable session records and hashed login-failure counters |
@@ -32,21 +35,22 @@ The preview environment intentionally has no production secrets or production KV
 
 ## Authentication controls
 
-- Turnstile server-side verification checks success, hostname, and the `login` action.
+- Turnstile server-side verification checks success, case-insensitive hostname match, and the `login` action. Blank email or password inputs are rejected before calling Turnstile or KV.
 - Login and email-send requests require same-origin `Origin` and reject cross-site Fetch Metadata.
 - Login JSON request bodies are bounded to 4 KiB; notification preview/send bodies are bounded to 64 KiB; malformed UTF-8 and invalid JSON are rejected.
 - Login failures are counted against SHA-256 hashes of the IP address and normalized account identifier. Ten failures trigger a 15-minute cooldown.
 - Session cookies use the `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Strict`, and `Path=/`.
 - HMAC-SHA-256 signs random session identifiers; KV stores the session record for an eight-hour TTL.
+- `GET /api/auth/session` and successful `POST /api/auth/login` return only non-sensitive profile metadata (`email`, `sessionExpiresAt`) after verifying authentication.
 - Logout deletes the server-side session record and clears the cookie.
 - Authentication, health, and notification responses use `no-store` (where applicable).
-- Pages Functions middleware and static asset headers apply CSP, HSTS, frame protection, MIME sniffing protection, referrer policy, and restrictive Permissions Policy.
+- Pages Functions middleware (`functions/_middleware.ts`) and static asset headers (`public/_headers`) apply matching CSP (including Google Fonts and Turnstile origins), HSTS, frame protection, MIME sniffing protection, referrer policy, and restrictive Permissions Policy.
 
 ## Notification & HTML email security controls
 
 - `GET /api/health` returns only non-sensitive boolean flags (`ok`, `remoteOnly`, `sourcesCount`, `authConfigured`, `emailConfigured`, `kvBound`, `timestamp`) and never exposes secrets or addresses.
-- `POST /api/notifications/preview` and `POST /api/notifications/send` require a valid session when authentication is configured, and enforce JSON `Content-Type` plus bounded request sizes (64 KiB).
-- `POST /api/notifications/send` additionally enforces same-origin requests, validates recipient email format, validates sender secrets server-side, caps `per_posting` sends at 5 emails per request and `digest` emails at 20 listings, applies an 8-second upstream timeout to Resend, and deduplicates sent postings per alert in `JOBS_CACHE_KV` for 7 days (unless `force: true`).
+- `POST /api/notifications/preview` and `POST /api/notifications/send` require a valid session when authentication is configured, enforce JSON `Content-Type` plus bounded request sizes (64 KiB), and report `emailConfigured` consistently (`RESEND_API_KEY` and `ALERT_FROM_EMAIL`).
+- `POST /api/notifications/send` additionally enforces same-origin requests, validates recipient email format, validates sender secrets server-side, caps `per_posting` sends at 5 emails per request and `digest` emails at 20 listings, applies an 8-second upstream timeout to Resend, and safely deduplicates sent postings per alert in `JOBS_CACHE_KV` (falling back to `AUTH_KV` if bound) for 7 days unless `force: true`.
 - `functions/_shared/emailTemplate.ts` strictly escapes every interpolated job, company, tag, location, description, and alert field before rendering HTML, and validates every clickable URL to require `https:` plus per-provider hostname allowlists.
 - The frontend previews rendered HTML strictly inside a sandboxed `<iframe sandbox="" srcDoc={html} />` so previewed email content cannot run scripts or access the parent page.
 

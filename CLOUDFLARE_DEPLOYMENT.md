@@ -2,6 +2,8 @@
 
 This guide deploys the JobPulse dashboard and its Cloudflare Pages Functions to Cloudflare Pages using GitHub integration.
 
+> Related guides: [`DEPLOYMENT.md`](./DEPLOYMENT.md) · [`CONFIGURATION.md`](./CONFIGURATION.md) · [`CLOUDFLARE_SECURITY.md`](./CLOUDFLARE_SECURITY.md)
+
 ## What this deployment includes
 
 - The React/Vite dashboard built into `dist/`
@@ -56,6 +58,8 @@ Confirm that the typecheck and build complete cleanly and create the `dist/` dir
 ## 3. Configure runtime secrets
 
 Add runtime secrets in **Workers & Pages** → **alerts** → **Settings** → **Variables and Secrets** under **Production**. Never put secrets in `VITE_*` variables, GitHub files, or committed `.env` files.
+
+> **Important (Production vs Preview):** Cloudflare Pages keeps **Production** and **Preview** secrets and KV bindings separate. If you open a `*.pages.dev` preview URL without configuring secrets and `AUTH_KV` under **Preview**, sign-in will show **"Sign-in isn't ready yet"**. After saving or editing any secret or KV binding, **trigger a new deployment** — changes do not apply to already-built deployments.
 
 ### Required for login authentication
 
@@ -113,7 +117,7 @@ To test the Cloudflare Pages Functions locally with Wrangler:
 ```bash
 cp .dev.vars.example .dev.vars
 # Edit .dev.vars with local-only values
-npm ci
+bun install --frozen-lockfile   # or: npm ci (if package-lock.json is present)
 npm run build
 npx wrangler pages dev dist
 ```

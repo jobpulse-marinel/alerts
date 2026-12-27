@@ -7,7 +7,7 @@ export const onRequestGet: PagesFunction<AuthEnv> = async ({ env }) => {
     remoteOnly: true,
     sourcesCount: Object.keys(SOURCE_URLS).length,
     authConfigured: hasAuthConfig(env),
-    emailConfigured: Boolean(env.RESEND_API_KEY && env.ALERT_FROM_EMAIL),
+    emailConfigured: Boolean(env.RESEND_API_KEY && env.ALERT_FROM_EMAIL?.trim()),
     kvBound: {
       auth: Boolean(env.AUTH_KV),
       jobsCache: Boolean(env.JOBS_CACHE_KV),

@@ -19,7 +19,8 @@ export const onRequest = async ({ next }: MiddlewareContext) => {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     if (!headers.has(name)) headers.set(name, value);
   }
-  return new Response(response.body, {
+  const nullBodyStatus = response.status === 204 || response.status === 205 || response.status === 304;
+  return new Response(nullBodyStatus ? null : response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,

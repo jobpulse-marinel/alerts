@@ -7,7 +7,17 @@ import {
 } from "../../_shared/auth";
 
 export const onRequestGet: PagesFunction<AuthEnv> = async ({ request, env }) => {
-  if (!hasAuthConfig(env)) return jsonResponse({ error: "Login security is not configured" }, 503);
+  if (!hasAuthConfig(env)) {
+    return jsonResponse(
+      {
+        authenticated: false,
+        authConfigured: false,
+        code: "auth_not_configured",
+        error: "Login security is not configured",
+      },
+      503,
+    );
+  }
   try {
     const session = await getSessionInfo(request, env.SESSION_SECRET, env.AUTH_KV);
     if (!session) return jsonResponse({ authenticated: false, authConfigured: true });
@@ -18,6 +28,12 @@ export const onRequestGet: PagesFunction<AuthEnv> = async ({ request, env }) => 
       sessionExpiresAt: session.expiresAt,
     });
   } catch {
-    return jsonResponse({ error: "Session verification is temporarily unavailable" }, 503);
+    return jsonResponse(
+      {
+        code: "auth_unavailable",
+        error: "Session verification is temporarily unavailable",
+      },
+      503,
+    );
   }
 };
