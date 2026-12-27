@@ -50,7 +50,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     if (!await hasValidSession(request, env.SESSION_SECRET, env.AUTH_KV)) {
       return jsonResponse({ error: "Authentication required" }, 401);
     }
-  } else if (!env.ADMIN_EMAIL?.trim()) {
+  } else if (getAdminAccounts(env).length === 0) {
     return jsonResponse({ error: "Sign-in isn't ready yet.", code: "auth_not_configured" }, 503);
   }
 
@@ -69,7 +69,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   }
 
   // Prevent account enumeration and open email relaying on unauthenticated login requests
-  if (purpose === "login" && normalizedEmail !== env.ADMIN_EMAIL!.trim().toLowerCase()) {
+  if (purpose === "login" && !getAdminAccounts(env).some((account) => constantTimeEqual(normalizedEmail, account.email.toLowerCase()))) {
     return jsonResponse({ ok: true, sent: true, expiresInSeconds: OTP_TTL_SECONDS });
   }
 
