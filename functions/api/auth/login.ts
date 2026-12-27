@@ -7,6 +7,7 @@ import {
   isSameOrigin,
   jsonResponse,
   recordLoginFailure,
+  getAdminAccounts,
   type AuthEnv,
   type PagesFunction,
 } from "../../_shared/auth";
@@ -106,18 +107,23 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       );
     }
 
-    const emailMatches = constantTimeEqual(normalizedEmail, env.ADMIN_EMAIL.trim().toLowerCase());
-    const passwordMatches = constantTimeEqual(password, env.ADMIN_PASSWORD);
-    if (!emailMatches || !passwordMatches) {
+    const accounts = getAdminAccounts(env);
+    let matchedAccount: { email: string; password: string; name: string } | null = null;
+    for (const account of accounts) {
+      const emailMatches = constantTimeEqual(normalizedEmail, account.email.toLowerCase());
+      const passwordMatches = constantTimeEqual(password, account.password);
+      if (emailMatches && passwordMatches) matchedAccount = account;
+    }
+    if (!matchedAccount) {
       await recordLoginFailure(env.AUTH_KV, normalizedEmail, ip);
       return jsonResponse({ error: "Incorrect email or password" }, 401);
     }
 
     await clearLoginFailures(env.AUTH_KV, normalizedEmail, ip);
-    const cookie = await createSessionCookie(env.SESSION_SECRET, env.AUTH_KV);
+    const cookie = await createSessionCookie(env.SESSION_SECRET, env.AUTH_KV, matchedAccount.email);
     const sessionExpiresAt = Math.floor(Date.now() / 1000) + 8 * 60 * 60;
     return jsonResponse(
-      { authenticated: true, email: env.ADMIN_EMAIL.trim(), sessionExpiresAt },
+      { authenticated: true, email: matchedAccount.email, name: matchedAccount.name, sessionExpiresAt },
       200,
       { "Set-Cookie": cookie },
     );
