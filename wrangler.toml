@@ -25,3 +25,7 @@ compatibility_date = "2024-12-01"
 #   - RESEND_API_KEY (optional, enables live HTML email alerts)
 #   - ALERT_FROM_EMAIL (optional, verified Resend sender address)
 #   - ALERT_TO_EMAIL (optional, default alert recipient email)
+#
+# Optional build-time variables:
+#   - VITE_TURNSTILE_SITE_KEY (public Turnstile site key override)
+#   - VITE_API_BASE_URL (optional external records API origin)

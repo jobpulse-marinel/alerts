@@ -95,9 +95,12 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       toSend.push(job);
       continue;
     }
-    const dedupeKey = `email-sent:${await sha256Short(`${alertId}:${job.id}:${recipient.toLowerCase()}`)}`;
-    const already = await kv.get(dedupeKey);
-    if (!already) toSend.push(job);
+    if (kv) {
+      const dedupeKey = `email-sent:${await sha256Short(`${alertId}:${job.id}:${recipient.toLowerCase()}`)}`;
+      const already = await kv.get(dedupeKey);
+      if (already) continue;
+    }
+    toSend.push(job);
   }
 
   if (!toSend.length) {
@@ -146,11 +149,13 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
 
       for (const job of batch) {
         sentIds.push(job.id);
-        const dedupeKey = `email-sent:${await sha256Short(`${alertId}:${job.id}:${recipient.toLowerCase()}`)}`;
-        try {
-          await kv.put(dedupeKey, "1", { expirationTtl: SENT_TTL_SECONDS });
-        } catch {
-          // Non-fatal
+        if (kv) {
+          const dedupeKey = `email-sent:${await sha256Short(`${alertId}:${job.id}:${recipient.toLowerCase()}`)}`;
+          try {
+            await kv.put(dedupeKey, "1", { expirationTtl: SENT_TTL_SECONDS });
+          } catch {
+            // Non-fatal
+          }
         }
       }
     } catch {

@@ -10,6 +10,7 @@ This guide deploys the JobPulse dashboard and its Cloudflare Pages Functions to 
 - Health endpoint (`GET /api/health`) reporting non-sensitive readiness flags (source count, auth/email/KV status)
 - HTML + plain-text alert email preview endpoint (`POST /api/notifications/preview`) aligned with the dashboard design
 - Alert email delivery endpoint (`POST /api/notifications/send`) powered by Resend with per-posting and digest modes and 7-day KV deduplication
+- `public/_routes.json` routing only `/api/*` through Functions so static assets serve directly from the edge with `public/_headers`
 - `wrangler.toml` for Cloudflare Pages builds and `.github/workflows/ci.yml` for GitHub Actions CI checks
 
 Saved jobs, alerts, and preferences persist locally in browser storage (`localStorage`) by default, and optionally sync to a separately deployed compatible records API via `VITE_API_BASE_URL`.
@@ -27,12 +28,12 @@ Saved jobs, alerts, and preferences persist locally in browser storage (`localSt
 From the repository root, run:
 
 ```bash
-npm ci
-npx tsc -b
+bun install --frozen-lockfile   # or: npm ci (if package-lock.json is present)
+npm run typecheck
 npm run build
 ```
 
-Confirm that the typecheck and build complete cleanly and create the `dist/` directory. GitHub Actions (`.github/workflows/ci.yml`) runs these same checks automatically on every push and pull request to `main`. Do not commit `node_modules/`, `dist/`, `.env`, `.dev.vars`, or API credentials.
+Confirm that the typecheck and build complete cleanly and create the `dist/` directory (including `dist/_headers` and `dist/_routes.json`). GitHub Actions (`.github/workflows/ci.yml`) automatically detects `package-lock.json` or `bun.lock`, runs typecheck and build checks, and verifies required Cloudflare Pages artifacts on every push and pull request to `main`. Do not commit `node_modules/`, `dist/`, `.env`, `.dev.vars`, or API credentials.
 
 ## 2. Create the Pages project
 
@@ -75,6 +76,13 @@ Add runtime secrets in **Workers & Pages** → **alerts** → **Settings** → *
 
 If `RESEND_API_KEY` or `ALERT_FROM_EMAIL` is unset, `POST /api/notifications/preview` still renders and exports the HTML and plain-text email templates, while `POST /api/notifications/send` cleanly returns HTTP `503`.
 
+### Optional build-time variables
+
+| Name | Value |
+| --- | --- |
+| `VITE_TURNSTILE_SITE_KEY` | Public Cloudflare Turnstile site key override (defaults to the project's configured site key) |
+| `VITE_API_BASE_URL` | Optional compatible external records API origin (leave unset for browser-local storage) |
+
 ## 4. Configure KV bindings
 
 Under **Production** → **Functions** → **KV namespace bindings**, confirm both bindings are present:
@@ -91,8 +99,8 @@ Keep both bindings out of **Preview** so untrusted pull-request builds cannot ac
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
 | `/api/health` | `GET` | Non-sensitive health and configuration flags (`remoteOnly`, `sourcesCount`, `authConfigured`, `emailConfigured`, `kvBound`) |
-| `/api/auth/session` | `GET` | Checks current session status |
-| `/api/auth/login` | `POST` | Same-origin Turnstile-verified sign-in |
+| `/api/auth/session` | `GET` | Checks current session status and returns verified account email + session expiry when signed in |
+| `/api/auth/login` | `POST` | Same-origin Turnstile-verified sign-in returning verified account email + session expiry |
 | `/api/auth/logout` | `POST` | Clears session cookie and revokes KV session record |
 | `/api/jobs` | `GET` | Aggregates 8 remote-only feeds: Remote OK, Jobicy, We Work Remotely, Remotive, Arbeitnow, Working Nomads, Himalayas, NoDesk |
 | `/api/notifications/preview` | `POST` | Renders escaped HTML and plain-text alert email for `per_posting` or `digest` delivery |
@@ -126,7 +134,5 @@ If you deploy a separate compatible records API, set `VITE_API_BASE_URL` under *
 
 ```bash
 npx wrangler login
-npm ci
-npm run build
-npx wrangler pages deploy dist --project-name alerts --branch main
+npm run cf:deploy
 ```
