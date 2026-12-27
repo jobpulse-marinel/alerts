@@ -2,7 +2,11 @@ ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=replace-with-a-long-random-password
 SESSION_SECRET=replace-with-output-from-openssl-rand-base64-32
 TURNSTILE_SECRET_KEY=replace-with-your-local-turnstile-secret
-# Optional HTML email alert delivery via Resend
-RESEND_API_KEY=replace-with-your-resend-api-key
+# Optional SMTP delivery for alert emails, OTP verification codes, and test emails
+# Use port 465 (implicit TLS / smtps://) or 587 (STARTTLS). Cloudflare blocks port 25.
+SMTP_SERVER=smtp.example.com:587
+SMTP_USERNAME=alerts@yourdomain.com
+SMTP_PASSWORD=replace-with-your-smtp-app-password
+# Optional: override sender header (defaults to SMTP_USERNAME) and default recipient
 ALERT_FROM_EMAIL=JobPulse <alerts@yourdomain.com>
 ALERT_TO_EMAIL=you@example.com

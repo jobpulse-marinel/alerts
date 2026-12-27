@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JobPulse</string>
+    <string name="channel_alerts_name">Job Alerts</string>
+    <string name="channel_alerts_desc">Instant and digest notifications for matching remote roles.</string>
+    <string name="channel_quiet_name">Quiet Job Alerts</string>
+    <string name="channel_quiet_desc">Silent notifications without sound or vibration.</string>
+</resources>

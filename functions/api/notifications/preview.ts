@@ -1,5 +1,6 @@
 import { hasValidSession, jsonResponse, type AuthEnv, type PagesFunction } from "../../_shared/auth";
 import { renderAlertEmail, type EmailAlertContext, type EmailJob } from "../../_shared/emailTemplate";
+import { hasSmtpConfig, resolveFromMailbox } from "../../_shared/smtp";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -46,11 +47,11 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   const dashboardUrl = typeof body?.dashboardUrl === "string" ? body.dashboardUrl : null;
 
   const rendered = renderAlertEmail({ jobs, alert, dashboardUrl });
-  const emailConfigured = Boolean(env.RESEND_API_KEY && env.ALERT_FROM_EMAIL?.trim());
+  const emailConfigured = hasSmtpConfig(env);
 
   return jsonResponse({
     ...rendered,
     emailConfigured,
-    defaultRecipientConfigured: Boolean(env.ALERT_TO_EMAIL || env.ADMIN_EMAIL),
+    defaultRecipientConfigured: Boolean(env.ALERT_TO_EMAIL?.trim() || env.ADMIN_EMAIL?.trim() || resolveFromMailbox(env)),
   });
 };

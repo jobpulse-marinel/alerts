@@ -342,3 +342,158 @@ export function renderAlertEmail({
     mode: "digest",
   };
 }
+
+export function renderOtpEmail({
+  code,
+  expiresMinutes = 10,
+  purpose = "verify",
+  dashboardUrl,
+}: {
+  code: string;
+  expiresMinutes?: number;
+  purpose?: "login" | "verify";
+  dashboardUrl?: string | null;
+}): { subject: string; html: string; text: string } {
+  const safeCode = code.replace(/[^0-9]/g, "").slice(0, 6);
+  const safeDash = safeHttpsUrl(dashboardUrl ?? "");
+  const isLogin = purpose === "login";
+  const heading = isLogin ? "Sign in to JobPulse" : "Verify your email address";
+  const intro = isLogin
+    ? "Use the one-time verification code below to finish signing in to your JobPulse workspace."
+    : "Use the one-time verification code below to confirm this email address for JobPulse alerts.";
+  const subject = `${safeCode} is your JobPulse verification code`;
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#FAFAFA;color:#18181B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FAFAFA;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+          <tr>
+            <td style="padding:0 0 20px 0;">
+              <span style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:6px;background-color:#18181B;color:#FFFFFF;font-size:13px;font-weight:700;vertical-align:middle;">J</span>
+              <span style="display:inline-block;margin-left:8px;font-size:15px;font-weight:600;letter-spacing:-0.02em;color:#18181B;vertical-align:middle;">JobPulse</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#FFFFFF;border:1px solid #E4E4E7;border-radius:12px;padding:28px;">
+              <h1 style="margin:0;font-size:20px;font-weight:600;line-height:1.3;letter-spacing:-0.02em;color:#18181B;">
+                ${escapeHtml(heading)}
+              </h1>
+              <p style="margin:10px 0 0 0;font-size:14px;line-height:1.6;color:#52525B;">
+                ${escapeHtml(intro)}
+              </p>
+              <div style="margin:24px 0;padding:18px 20px;border:1px solid #E4E4E7;border-radius:10px;background-color:#FAFAFA;text-align:center;">
+                <span style="font-family:'SFMono-Regular',Menlo,Monaco,Consolas,monospace;font-size:32px;font-weight:700;letter-spacing:0.28em;color:#18181B;">${escapeHtml(safeCode)}</span>
+              </div>
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#71717A;">
+                This code expires in <strong style="color:#18181B;font-weight:600;">${Math.max(1, Math.round(expiresMinutes))} minutes</strong> and can only be used once.
+              </p>
+              ${safeDash ? `<div style="margin-top:20px;">
+                <a href="${escapeHtml(safeDash)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:9px 14px;font-size:13px;font-weight:500;color:#18181B;text-decoration:none;border:1px solid #E4E4E7;border-radius:8px;background-color:#FFFFFF;">Open JobPulse</a>
+              </div>` : ""}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 4px 0 4px;font-size:12px;line-height:1.6;color:#71717A;">
+              If you didn&rsquo;t request this code, you can safely ignore this email. Never share verification codes with anyone.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = [
+    heading,
+    "",
+    intro,
+    "",
+    `Verification code: ${safeCode}`,
+    "",
+    `This code expires in ${Math.max(1, Math.round(expiresMinutes))} minutes and can only be used once.`,
+    ...(safeDash ? ["", `Open JobPulse: ${safeDash}`] : []),
+    "",
+    "If you didn't request this code, you can safely ignore this email.",
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
+export function renderTestEmail({
+  recipient,
+  dashboardUrl,
+}: {
+  recipient: string;
+  dashboardUrl?: string | null;
+}): { subject: string; html: string; text: string } {
+  const safeDash = safeHttpsUrl(dashboardUrl ?? "");
+  const subject = "[JobPulse] Email delivery is working";
+  const sentAt = new Date().toUTCString();
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#FAFAFA;color:#18181B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FAFAFA;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+          <tr>
+            <td style="padding:0 0 20px 0;">
+              <span style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:6px;background-color:#18181B;color:#FFFFFF;font-size:13px;font-weight:700;vertical-align:middle;">J</span>
+              <span style="display:inline-block;margin-left:8px;font-size:15px;font-weight:600;letter-spacing:-0.02em;color:#18181B;vertical-align:middle;">JobPulse</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#FFFFFF;border:1px solid #E4E4E7;border-radius:12px;padding:28px;">
+              <h1 style="margin:0;font-size:20px;font-weight:600;line-height:1.3;letter-spacing:-0.02em;color:#18181B;">
+                Email notifications are ready
+              </h1>
+              <p style="margin:10px 0 0 0;font-size:14px;line-height:1.6;color:#52525B;">
+                This test message confirms JobPulse can deliver job alerts, digests, and verification codes to <strong style="color:#18181B;font-weight:600;">${escapeHtml(recipient)}</strong>.
+              </p>
+              <div style="margin:20px 0;height:1px;background-color:#E4E4E7;"></div>
+              <p style="margin:0;font-family:'SFMono-Regular',Menlo,Monaco,Consolas,monospace;font-size:12px;color:#71717A;">
+                Sent: ${escapeHtml(sentAt)}
+              </p>
+              ${safeDash ? `<div style="margin-top:20px;">
+                <a href="${escapeHtml(safeDash)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:10px 16px;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:8px;background-color:#18181B;">Open JobPulse</a>
+              </div>` : ""}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 4px 0 4px;font-size:12px;line-height:1.6;color:#71717A;">
+              JobPulse &middot; Remote job feed &amp; alerts
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = [
+    "Email notifications are ready",
+    "",
+    `This test message confirms JobPulse can deliver job alerts, digests, and verification codes to ${recipient}.`,
+    `Sent: ${sentAt}`,
+    ...(safeDash ? ["", `Open JobPulse: ${safeDash}`] : []),
+  ].join("\n");
+
+  return { subject, html, text };
+}
+

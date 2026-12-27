@@ -1,5 +1,6 @@
 import { hasValidSession, isSameOrigin, jsonResponse, type AuthEnv, type PagesFunction } from "../../_shared/auth";
 import { renderAlertEmail, type EmailAlertContext, type EmailJob } from "../../_shared/emailTemplate";
+import { hasSmtpConfig, isValidEmailAddress, resolveFromMailbox, sendSmtpEmail } from "../../_shared/smtp";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const SENT_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -14,10 +15,6 @@ function isValidJob(value: unknown): value is EmailJob {
     && typeof v.platform === "string"
     && typeof v.applyUrl === "string"
   );
-}
-
-function isValidEmail(value: string): boolean {
-  return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
 async function sha256Short(input: string): Promise<string> {
@@ -68,20 +65,20 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   const force = body?.force === true;
   const dashboardUrl = typeof body?.dashboardUrl === "string" ? body.dashboardUrl : null;
 
-  const fromEmail = env.ALERT_FROM_EMAIL?.trim();
-  const requestedTo = typeof body?.to === "string" ? body.to.trim() : "";
-  const recipient = requestedTo || env.ALERT_TO_EMAIL?.trim() || env.ADMIN_EMAIL?.trim() || "";
-
-  if (!env.RESEND_API_KEY || !fromEmail) {
+  if (!hasSmtpConfig(env)) {
     return jsonResponse(
       {
-        error: "Email delivery is not configured yet. Set RESEND_API_KEY and ALERT_FROM_EMAIL in your server or Cloudflare Pages secrets.",
+        error: "Email delivery isn't configured yet.",
         emailConfigured: false,
       },
       503,
     );
   }
-  if (!recipient || !isValidEmail(recipient)) {
+
+  const requestedTo = typeof body?.to === "string" ? body.to.trim() : "";
+  const defaultFrom = resolveFromMailbox(env)?.address ?? "";
+  const recipient = requestedTo || env.ALERT_TO_EMAIL?.trim() || env.ADMIN_EMAIL?.trim() || defaultFrom;
+  if (!recipient || !isValidEmailAddress(recipient)) {
     return jsonResponse({ error: "Provide a valid recipient email address." }, 400);
   }
 
@@ -116,7 +113,9 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     : [toSend];
 
   const sentIds: string[] = [];
+  let sentBatches = 0;
   let failed = 0;
+  let lastError = "";
 
   for (const batch of batches) {
     const rendered = renderAlertEmail({
@@ -125,50 +124,42 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       dashboardUrl,
     });
 
-    try {
-      const resendRes = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${env.RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [recipient],
-          subject: rendered.subject,
-          html: rendered.html,
-          text: rendered.text,
-        }),
-        signal: AbortSignal.timeout(8000),
-      });
+    const result = await sendSmtpEmail(env, {
+      to: recipient,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    });
 
-      if (!resendRes.ok) {
-        failed += batch.length;
-        continue;
-      }
+    if (!result.ok) {
+      failed += batch.length;
+      lastError = result.error;
+      continue;
+    }
 
-      for (const job of batch) {
-        sentIds.push(job.id);
-        if (kv) {
-          const dedupeKey = `email-sent:${await sha256Short(`${alertId}:${job.id}:${recipient.toLowerCase()}`)}`;
-          try {
-            await kv.put(dedupeKey, "1", { expirationTtl: SENT_TTL_SECONDS });
-          } catch {
-            // Non-fatal
-          }
+    sentBatches += 1;
+    for (const job of batch) {
+      sentIds.push(job.id);
+      if (kv) {
+        const dedupeKey = `email-sent:${await sha256Short(`${alertId}:${job.id}:${recipient.toLowerCase()}`)}`;
+        try {
+          await kv.put(dedupeKey, "1", { expirationTtl: SENT_TTL_SECONDS });
+        } catch {
+          // Non-fatal
         }
       }
-    } catch {
-      failed += batch.length;
     }
   }
 
   if (!sentIds.length && failed > 0) {
-    return jsonResponse({ error: "Email provider could not deliver the message. Check your Resend sender domain and API key." }, 502);
+    return jsonResponse(
+      { error: lastError || "Could not deliver email right now. Check your email server settings." },
+      502,
+    );
   }
 
   return jsonResponse({
-    sent: batches.length - (failed > 0 && sentIds.length === 0 ? batches.length : 0),
+    sent: sentBatches,
     jobsIncluded: sentIds.length,
     skipped: jobs.length - toSend.length,
     failed,

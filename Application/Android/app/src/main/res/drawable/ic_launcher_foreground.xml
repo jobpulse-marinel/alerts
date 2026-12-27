@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Exact JobPulse pulse mark scaled safely into the 66dp adaptive foreground zone -->
+    <group
+        android:pivotX="16"
+        android:pivotY="16"
+        android:scaleX="2.1"
+        android:scaleY="2.1"
+        android:translateX="38"
+        android:translateY="38">
+        <path
+            android:pathData="M6.5,17.5H11L13.5,11.5L17.2,21.5L20,14.5L21.6,17.5H25.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="2.1"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

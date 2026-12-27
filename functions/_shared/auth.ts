@@ -1,3 +1,5 @@
+import type { SmtpTransport } from "./smtp";
+
 export interface KVNamespaceLike {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
@@ -9,11 +11,15 @@ export type AuthEnv = {
   ADMIN_PASSWORD?: string;
   SESSION_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
-  RESEND_API_KEY?: string;
+  SMTP_SERVER?: string;
+  SMTP_USERNAME?: string;
+  SMTP_PASSWORD?: string;
+  SMTP_PORT?: string;
   ALERT_FROM_EMAIL?: string;
   ALERT_TO_EMAIL?: string;
   AUTH_KV?: KVNamespaceLike;
   JOBS_CACHE_KV?: KVNamespaceLike;
+  __SMTP_TRANSPORT?: SmtpTransport;
 };
 
 export type PagesFunction<Env> = (context: {

@@ -31,8 +31,11 @@ compatibility_date = "2024-12-01"
 #   - ADMIN_PASSWORD
 #   - SESSION_SECRET (32+ random characters)
 #   - TURNSTILE_SECRET_KEY
-#   - RESEND_API_KEY (optional, enables live HTML email alerts)
-#   - ALERT_FROM_EMAIL (optional, verified Resend sender address)
+#   - SMTP_SERVER (optional, e.g. smtp.gmail.com:587 or smtps://smtp.example.com:465)
+#   - SMTP_USERNAME (optional, SMTP login username / sender email)
+#   - SMTP_PASSWORD (optional, SMTP password or app password)
+#   - SMTP_PORT (optional, overrides port parsed from SMTP_SERVER)
+#   - ALERT_FROM_EMAIL (optional, defaults to SMTP_USERNAME)
 #   - ALERT_TO_EMAIL (optional, default alert recipient email)
 #
 # Optional build-time variables:

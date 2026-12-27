@@ -131,7 +131,7 @@ npm start
    - **Settings** shows your account email, session expiry, editable profile fields, and **Sign out**.
    - **Sign out** revokes the session in `AUTH_KV` and returns cleanly to the sign-in screen.
 5. **Feed & alerts**: Confirm live remote listings load from `/api/jobs` and external links open the original platform over HTTPS.
-6. **Email alerts (optional)**: Open **Alerts → mail icon** to verify the sandboxed HTML + plain-text preview renders. If `RESEND_API_KEY` and `ALERT_FROM_EMAIL` are configured, send a test email to verify delivery.
+6. **Email & OTP (optional)**: Open **Alerts → mail icon** to verify the sandboxed HTML + plain-text preview renders. If `SMTP_SERVER`, `SMTP_USERNAME`, and `SMTP_PASSWORD` are configured, send a test email (`POST /api/notifications/test` or from the preview modal) to verify delivery.
 
 ---
 
@@ -149,5 +149,5 @@ In **Cloudflare Dashboard → Workers & Pages → alerts → Deployments**, open
 | Login shows "Couldn't open JobPulse" | Network blocked, timeout, or Pages Functions not mounted on `/api/*` | Open `<your-url>/api/health` and verify it returns JSON (`ok: true`) rather than HTML or `404`. Confirm `dist/_routes.json` is deployed with `include: ["/api/*"]`. |
 | Turnstile widget fails to load | Domain not allowed on Turnstile widget, wrong `VITE_TURNSTILE_SITE_KEY`, or browser content blocker | Confirm your hostname (`alerts-dzx.pages.dev`, preview domain, or custom domain) is allowlisted on the Turnstile widget and matches `TURNSTILE_SECRET_KEY`. |
 | Fonts look like default system fonts | Stale CSP header missing Google Fonts origins | Confirm `dist/_headers` and `functions/_middleware.ts` allow `https://fonts.googleapis.com` (`style-src`) and `https://fonts.gstatic.com` (`font-src`). |
-| Email preview works but Send is disabled | `RESEND_API_KEY` or `ALERT_FROM_EMAIL` unset | Set both secrets in **Production** and verify the sender domain in Resend. |
+| Email preview works but Send is disabled | `SMTP_SERVER`, `SMTP_USERNAME`, or `SMTP_PASSWORD` unset | Set all three secrets in **Production** (use port `587` STARTTLS or `465` implicit TLS; Cloudflare blocks port `25`) and trigger a new deployment. |
 | GitHub Actions fails on `npm ci` | Repo uses `bun.lock` instead of `package-lock.json` | Ensure the updated `.github/workflows/ci.yml` is pushed so CI auto-detects the lockfile. |

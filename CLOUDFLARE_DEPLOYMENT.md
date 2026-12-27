@@ -11,7 +11,7 @@ This guide deploys the JobPulse dashboard and its Cloudflare Pages Functions to 
 - Live remote-only job feed endpoint (`GET /api/jobs`) aggregating 8 public job APIs and RSS feeds with 15-minute KV caching
 - Health endpoint (`GET /api/health`) reporting non-sensitive readiness flags (source count, auth/email/KV status)
 - HTML + plain-text alert email preview endpoint (`POST /api/notifications/preview`) aligned with the dashboard design
-- Alert email delivery endpoint (`POST /api/notifications/send`) powered by Resend with per-posting and digest modes and 7-day KV deduplication
+- Alert email, OTP verification, and test email delivery endpoints powered by encrypted SMTP (`SMTP_SERVER`, `SMTP_USERNAME`, `SMTP_PASSWORD`) with per-posting and digest modes and 7-day KV deduplication
 - `public/_routes.json` routing only `/api/*` through Functions so static assets serve directly from the edge with `public/_headers`
 - `wrangler.toml.example` (optional template; no root `wrangler.toml` so Cloudflare Pages preserves Dashboard-managed KV bindings) and `.github/workflows/ci.yml` for GitHub Actions CI checks
 
@@ -23,7 +23,7 @@ Saved jobs, alerts, and preferences persist locally in browser storage (`localSt
 - A Cloudflare account
 - Permission to authorize Cloudflare Pages to access the GitHub repository
 - Node.js 22 (or 20+) for local build checks
-- Optional: A [Resend](https://resend.com/) account and verified sender domain/address for live email alert delivery
+- Optional: An SMTP mailbox/relay account supporting port **587 (STARTTLS)** or **465 (implicit TLS)** for live alert emails, OTP verification codes, and test emails
 
 ## 1. Check the project locally
 
@@ -70,15 +70,18 @@ Add runtime secrets in **Workers & Pages** → **alerts** → **Settings** → *
 | `SESSION_SECRET` | A unique random signing secret (at least 32 characters) |
 | `TURNSTILE_SECRET_KEY` | The secret for the JobPulse Turnstile widget |
 
-### Optional for live HTML email alerts (Resend)
+### Optional for SMTP email alerts, OTP verification codes, and test emails
 
 | Name | Value |
 | --- | --- |
-| `RESEND_API_KEY` | Server-side Resend API key |
-| `ALERT_FROM_EMAIL` | Verified sender address, e.g. `JobPulse Alerts <alerts@yourdomain.com>` |
-| `ALERT_TO_EMAIL` | Default recipient email when none is specified in the send request |
+| `SMTP_SERVER` | SMTP host/port, e.g. `smtp.gmail.com:587` or `smtps://smtp.example.com:465` |
+| `SMTP_USERNAME` | SMTP username (also used as default sender address when `ALERT_FROM_EMAIL` is unset) |
+| `SMTP_PASSWORD` | SMTP password or app password (stored strictly as a Secret) |
+| `SMTP_PORT` | Optional port override if omitted from `SMTP_SERVER` |
+| `ALERT_FROM_EMAIL` | Optional sender override, e.g. `JobPulse Alerts <alerts@yourdomain.com>` |
+| `ALERT_TO_EMAIL` | Optional default recipient email when none is specified in send/test requests |
 
-If `RESEND_API_KEY` or `ALERT_FROM_EMAIL` is unset, `POST /api/notifications/preview` still renders and exports the HTML and plain-text email templates, while `POST /api/notifications/send` cleanly returns HTTP `503`.
+Cloudflare blocks outbound port `25`; always use port `587` (STARTTLS) or `465` (implicit TLS). If `SMTP_SERVER`, `SMTP_USERNAME`, or `SMTP_PASSWORD` is unset, `POST /api/notifications/preview` still renders and exports the HTML and plain-text email templates, while `POST /api/notifications/send`, `POST /api/notifications/test`, and `POST /api/auth/otp/request` cleanly return HTTP `503`.
 
 ### Optional build-time variables
 
@@ -102,13 +105,16 @@ Keep both bindings out of **Preview** so untrusted pull-request builds cannot ac
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
-| `/api/health` | `GET` | Non-sensitive health and configuration flags (`remoteOnly`, `sourcesCount`, `authConfigured`, `emailConfigured`, `kvBound`) |
+| `/api/health` | `GET` | Non-sensitive health and configuration flags (`remoteOnly`, `sourcesCount`, `authConfigured`, `authReadiness`, `emailConfigured`, `emailReadiness`, `otpConfigured`, `kvBound`) |
 | `/api/auth/session` | `GET` | Checks current session status and returns verified account email + session expiry when signed in |
 | `/api/auth/login` | `POST` | Same-origin Turnstile-verified sign-in returning verified account email + session expiry |
 | `/api/auth/logout` | `POST` | Clears session cookie and revokes KV session record |
+| `/api/auth/otp/request` | `POST` | Sends a single-use 6-digit OTP code via SMTP (hashed in `AUTH_KV`, 10-minute TTL, rate-limited) |
+| `/api/auth/otp/verify` | `POST` | Verifies 6-digit OTP code in constant time (single-use, max 5 attempts) |
 | `/api/jobs` | `GET` | Aggregates 8 remote-only feeds: Remote OK, Jobicy, We Work Remotely, Remotive, Arbeitnow, Working Nomads, Himalayas, NoDesk |
 | `/api/notifications/preview` | `POST` | Renders escaped HTML and plain-text alert email for `per_posting` or `digest` delivery |
-| `/api/notifications/send` | `POST` | Sends per-posting (up to 5 per request) or digest (up to 20 postings) email via Resend with KV deduplication |
+| `/api/notifications/send` | `POST` | Sends per-posting (up to 5 per request) or digest (up to 20 postings) email via SMTP with KV deduplication |
+| `/api/notifications/test` | `POST` | Sends a styled test email over SMTP to verify delivery |
 
 ### Local Pages Functions testing
 
@@ -132,7 +138,7 @@ If you deploy a separate compatible records API, set `VITE_API_BASE_URL` under *
 2. Confirm the Cloudflare Pages deployment reports **Success**.
 3. Request `GET /api/health` and confirm `ok: true`, `remoteOnly: true`, `sourcesCount: 8`.
 4. Sign in via Turnstile, load `/api/jobs`, and preview an alert email from **Alerts** → mail icon.
-5. If Resend secrets are set, send a test email from the preview modal and confirm receipt.
+5. If SMTP secrets are set, send a test email (`POST /api/notifications/test` or from the preview modal) and confirm receipt.
 
 ## Wrangler CLI alternative
 

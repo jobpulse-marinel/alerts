@@ -20,9 +20,12 @@ Secret values are never stored in Git, `wrangler.toml.example`, or client bundle
 | `ADMIN_PASSWORD` | For auth | Admin login password |
 | `SESSION_SECRET` | For auth | HMAC-SHA-256 cookie signing secret (32+ random chars) |
 | `TURNSTILE_SECRET_KEY` | For auth | Server-side Cloudflare Turnstile verification |
-| `RESEND_API_KEY` | Optional | Server-side API key for sending alert emails via Resend |
-| `ALERT_FROM_EMAIL` | Optional | Verified sender address for outgoing alert emails |
-| `ALERT_TO_EMAIL` | Optional | Default recipient address when omitted from send requests |
+| `SMTP_SERVER` | Optional | SMTP server hostname and optional port (`host:587` or `smtps://host:465`) |
+| `SMTP_USERNAME` | Optional | SMTP login username (also default sender address) |
+| `SMTP_PASSWORD` | Optional | SMTP password or app password (stored strictly as encrypted Secret) |
+| `SMTP_PORT` | Optional | Optional SMTP port override |
+| `ALERT_FROM_EMAIL` | Optional | Optional sender header override (defaults to `SMTP_USERNAME`) |
+| `ALERT_TO_EMAIL` | Optional | Default recipient address when omitted from send/test requests |
 
 Optional public build-time variable: `VITE_TURNSTILE_SITE_KEY` overrides the public Turnstile widget site key rendered on the login page (never a secret). The current production login widget is **JobPulse Admin Login** with sitekey `0x4AAAAAAG2MZ2lo10nKXmnQ`, and its allowed hostname is `alerts-dzx.pages.dev`. The frontend default matches this sitekey, so no override is required unless the widget is deliberately replaced.
 
@@ -68,10 +71,12 @@ After changing Pages bindings, trigger a fresh production deployment so the gene
 
 ## Notification & HTML email security controls
 
-- `GET /api/health` returns only non-sensitive boolean flags (`ok`, `remoteOnly`, `sourcesCount`, `authConfigured`, `emailConfigured`, `kvBound`, `timestamp`) and never exposes secrets or addresses.
-- `POST /api/notifications/preview` and `POST /api/notifications/send` require a valid session when authentication is configured, enforce JSON `Content-Type` plus bounded request sizes (64 KiB), and report `emailConfigured` consistently (`RESEND_API_KEY` and `ALERT_FROM_EMAIL`).
-- `POST /api/notifications/send` additionally enforces same-origin requests, validates recipient email format, validates sender secrets server-side, caps `per_posting` sends at 5 emails per request and `digest` emails at 20 listings, applies an 8-second upstream timeout to Resend, and safely deduplicates sent postings per alert in `JOBS_CACHE_KV` (falling back to `AUTH_KV` if bound) for 7 days unless `force: true`.
-- `functions/_shared/emailTemplate.ts` strictly escapes every interpolated job, company, tag, location, description, and alert field before rendering HTML, and validates every clickable URL to require `https:` plus per-provider hostname allowlists.
+- `GET /api/health` returns only non-sensitive boolean flags (`ok`, `remoteOnly`, `sourcesCount`, `authConfigured`, `authReadiness`, `emailConfigured`, `emailReadiness`, `otpConfigured`, `kvBound`, `timestamp`) and never exposes secrets, hostnames, or addresses.
+- `POST /api/notifications/preview`, `POST /api/notifications/send`, and `POST /api/notifications/test` require a valid session when authentication is configured, enforce JSON `Content-Type` plus bounded request sizes (64 KiB preview/send, 8 KiB test), and report `emailConfigured` consistently (`SMTP_SERVER`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and valid sender address).
+- `functions/_shared/smtp.ts` enforces TLS (implicit TLS on port `465` or required `STARTTLS` before sending credentials on port `587`, failing closed if TLS is unavailable), blocks loopback/private/metadata SMTP targets, strips CR/LF/NUL characters and RFC 2047-encodes non-ASCII headers to prevent header injection, dot-stuffs message bodies, and applies a 15-second per-operation timeout.
+- `POST /api/auth/otp/request` and `POST /api/auth/otp/verify` enforce same-origin checks, generate unbiased 6-digit codes via Web Crypto CSPRNG, store only HMAC-SHA256 digests in `AUTH_KV` with a 10-minute TTL, verify codes in constant time, enforce 5 requests per 15 minutes and 5 verification attempts per challenge, delete challenges immediately on use (single-use), and never return raw codes in responses. Unauthenticated `purpose: "login"` requests only deliver to `ADMIN_EMAIL` with generic responses to prevent enumeration and open relaying.
+- `POST /api/notifications/send` additionally enforces same-origin requests, validates recipient email format, caps `per_posting` sends at 5 emails per request and `digest` emails at 20 listings, and safely deduplicates sent postings per alert in `JOBS_CACHE_KV` (falling back to `AUTH_KV` if bound) for 7 days unless `force: true`.
+- `functions/_shared/emailTemplate.ts` strictly escapes every interpolated job, company, tag, location, description, OTP, and alert field before rendering HTML, and validates every clickable URL to require `https:` plus per-provider hostname allowlists.
 - The frontend previews rendered HTML strictly inside a sandboxed `<iframe sandbox="" srcDoc={html} />` so previewed email content cannot run scripts or access the parent page.
 
 ## Live job discovery (8 remote-only feeds)
@@ -103,7 +108,7 @@ The dashboard also provides direct search shortcuts to LinkedIn, Indeed Philippi
 4. Confirm login creates `__Host-jobpulse_session`, `/api/auth/session` reports authenticated, and logout revokes the KV session.
 5. Confirm `GET /api/jobs` requires auth when configured and returns attributed HTTPS URLs.
 6. Confirm `POST /api/notifications/preview` escapes HTML tags in job fields and renders inside `sandbox=""`.
-7. Confirm `POST /api/notifications/send` rejects cross-origin requests and returns HTTP `503` if Resend secrets are unset.
+7. Confirm `POST /api/notifications/send`, `POST /api/notifications/test`, and `POST /api/auth/otp/request` reject cross-origin requests and return HTTP `503` if SMTP secrets are unset.
 8. Confirm GitHub Actions CI passes on `main`.
 
-Never log passwords, Turnstile tokens, session cookies, Resend API keys, or secret values.
+Never log passwords, Turnstile tokens, session cookies, SMTP credentials, OTP codes, or secret values.

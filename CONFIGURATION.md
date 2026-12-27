@@ -29,15 +29,20 @@ openssl rand -base64 32
 
 All four variables plus the `AUTH_KV` binding must be present for `hasAuthConfig()` to enable login enforcement on Cloudflare Pages. If any required value is missing or `SESSION_SECRET` is shorter than 32 characters, auth endpoints return HTTP `503`.
 
-### Optional for live HTML email alerts (Resend)
+### Optional for SMTP email alerts, OTP verification codes, and test emails
 
 | Variable | Required | Example | Purpose |
 | --- | --- | --- | --- |
-| `RESEND_API_KEY` | Optional | `re_...` | Server-side Resend API key |
-| `ALERT_FROM_EMAIL` | Optional | `JobPulse <alerts@yourdomain.com>` | Verified Resend sender address |
-| `ALERT_TO_EMAIL` | Optional | `you@example.com` | Default recipient when omitted in send requests (falls back to `ADMIN_EMAIL`) |
+| `SMTP_SERVER` | Optional | `smtp.gmail.com:587` or `smtps://smtp.example.com:465` | SMTP server host (accepts `host`, `host:port`, `smtp://host:port`, or `smtps://host:port`) |
+| `SMTP_USERNAME` | Optional | `alerts@yourdomain.com` | SMTP authentication username (also used as default `From` address) |
+| `SMTP_PASSWORD` | Optional | App password / SMTP token | SMTP authentication password (never logged or returned) |
+| `SMTP_PORT` | Optional | `587` or `465` | Optional port override when not included in `SMTP_SERVER` |
+| `ALERT_FROM_EMAIL` | Optional | `JobPulse <alerts@yourdomain.com>` | Optional sender header override (defaults to `SMTP_USERNAME`) |
+| `ALERT_TO_EMAIL` | Optional | `you@example.com` | Default recipient when omitted in send/test requests (falls back to `ADMIN_EMAIL` / sender) |
 
-- If `RESEND_API_KEY` or `ALERT_FROM_EMAIL` is unset, `POST /api/notifications/preview` still renders and lets users copy/download HTML and plain-text templates, while `POST /api/notifications/send` returns HTTP `503`.
+- Always use encrypted ports: **587** (`STARTTLS`) or **465** (implicit TLS). Cloudflare blocks outbound port `25`.
+- On Cloudflare Pages Functions, SMTP uses native `cloudflare:sockets` with zero external packages. On Node.js (`server.ts`), it uses built-in `node:net` and `node:tls`.
+- If `SMTP_SERVER`, `SMTP_USERNAME`, or `SMTP_PASSWORD` is unset, `POST /api/notifications/preview` still renders and lets users copy/download HTML and plain-text templates, while `POST /api/notifications/send`, `POST /api/notifications/test`, and `POST /api/auth/otp/request` return HTTP `503`.
 
 ---
 
@@ -124,13 +129,16 @@ Static cache lifetimes (`public/_headers`):
 
 | Endpoint | Method | Auth required | Key response fields |
 | --- | --- | --- | --- |
-| `/api/health` | `GET` | No | `ok`, `remoteOnly`, `sourcesCount`, `authConfigured`, `emailConfigured`, `kvBound`, `timestamp` |
+| `/api/health` | `GET` | No | `ok`, `remoteOnly`, `sourcesCount`, `authConfigured`, `authReadiness`, `emailConfigured`, `emailReadiness`, `otpConfigured`, `kvBound`, `timestamp` |
 | `/api/auth/session` | `GET` | No | `authenticated`, `authConfigured`, plus `email` & `sessionExpiresAt` only when signed in |
 | `/api/auth/login` | `POST` | No (Turnstile + same-origin) | `authenticated`, `email`, `sessionExpiresAt` + `__Host-jobpulse_session` cookie |
 | `/api/auth/logout` | `POST` | Same-origin | `authenticated: false` (revokes KV record & clears cookie) |
+| `/api/auth/otp/request` | `POST` | Same-origin (session for `verify`) | Sends 6-digit OTP via SMTP (`ok`, `sent`, `expiresInSeconds`; never returns code) |
+| `/api/auth/otp/verify` | `POST` | Same-origin (session for `verify`) | Constant-time HMAC OTP check (creates session for `login` or marks email verified for `verify`) |
 | `/api/jobs` | `GET` | Yes (when auth configured) | `jobs`, `sources`, `updatedAt` (supports `?refresh=1`, throttled to 60s) |
 | `/api/notifications/preview` | `POST` | Yes (when auth configured) | `subject`, `html`, `text`, `emailConfigured`, `defaultRecipientConfigured` |
-| `/api/notifications/send` | `POST` | Yes + same-origin | `sent`, `jobsIncluded`, `skipped`, `failed`, `deliveryMode` |
+| `/api/notifications/send` | `POST` | Yes + same-origin | `sent`, `jobsIncluded`, `skipped`, `failed`, `deliveryMode` (SMTP) |
+| `/api/notifications/test` | `POST` | Yes + same-origin | Sends a styled test email over SMTP (`ok`, `sent`, `to`) |
 
 ---
 

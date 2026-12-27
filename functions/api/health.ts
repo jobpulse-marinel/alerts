@@ -1,4 +1,5 @@
 import { hasAuthConfig, jsonResponse, type AuthEnv, type PagesFunction } from "../_shared/auth";
+import { getSmtpReadiness, hasSmtpConfig } from "../_shared/smtp";
 import { SOURCE_URLS } from "./jobs";
 
 export const onRequestGet: PagesFunction<AuthEnv> = async ({ env }) => {
@@ -10,10 +11,7 @@ export const onRequestGet: PagesFunction<AuthEnv> = async ({ env }) => {
     turnstileSecret: Boolean(env.TURNSTILE_SECRET_KEY),
     authKv: Boolean(env.AUTH_KV),
   };
-  const emailReadiness = {
-    resendApiKey: Boolean(env.RESEND_API_KEY),
-    fromAddress: Boolean(env.ALERT_FROM_EMAIL?.trim()),
-  };
+  const emailReadiness = getSmtpReadiness(env);
 
   return jsonResponse({
     ok: true,
@@ -21,8 +19,9 @@ export const onRequestGet: PagesFunction<AuthEnv> = async ({ env }) => {
     sourcesCount: Object.keys(SOURCE_URLS).length,
     authConfigured: hasAuthConfig(env),
     authReadiness,
-    emailConfigured: emailReadiness.resendApiKey && emailReadiness.fromAddress,
+    emailConfigured: hasSmtpConfig(env),
     emailReadiness,
+    otpConfigured: Boolean(env.AUTH_KV && sessionSecretReady && hasSmtpConfig(env)),
     kvBound: {
       auth: Boolean(env.AUTH_KV),
       jobsCache: Boolean(env.JOBS_CACHE_KV),
