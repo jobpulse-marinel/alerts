@@ -33,6 +33,15 @@ Optional public build-time variable: `VITE_TURNSTILE_SITE_KEY` overrides the pub
 
 The preview environment intentionally has no production secrets or production KV bindings.
 
+### Production binding integrity
+
+The `alerts` Pages project's **Production** deployment configuration must retain both Dashboard-managed KV bindings:
+
+- `AUTH_KV` → `JobPulse Auth Security` (session records and login throttling).
+- `JOBS_CACHE_KV` → `JobPulse Public Jobs Cache` (job-feed cache and alert-email deduplication).
+
+After changing Pages bindings, trigger a fresh production deployment so the generated Pages Worker receives them. Verify `GET /api/health` reports both `kvBound.auth` and `kvBound.jobsCache` as `true`, then test login, session lookup, logout, and the authenticated jobs endpoint. Do not add a root `wrangler.toml` to this repository: Cloudflare Dashboard-managed bindings are intentional.
+
 ## Authentication controls
 
 - Turnstile server-side verification checks success, case-insensitive hostname match, and the `login` action. Blank email or password inputs are rejected before calling Turnstile or KV.
