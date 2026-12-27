@@ -24,7 +24,7 @@ export const onRequestGet: PagesFunction<AuthEnv> = async ({ request, env }) => 
     return jsonResponse({
       authenticated: true,
       authConfigured: true,
-      email: env.ADMIN_EMAIL.trim(),
+      email: session.email || env.ADMIN_EMAIL?.trim() || "",
       sessionExpiresAt: session.expiresAt,
     });
   } catch {
