@@ -8,11 +8,13 @@ import {
   jsonResponse,
   recordLoginFailure,
   getAdminAccounts,
+  resolveAuthEnv,
   type AuthEnv,
   type PagesFunction,
 } from "../../_shared/auth";
 
 export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
+  const authEnv = await resolveAuthEnv(env);
   if (!isSameOrigin(request)) return jsonResponse({ error: "Request not allowed" }, 403);
   if (!hasAuthConfig(env)) {
     return jsonResponse({ code: "auth_not_configured", error: "Login security is not configured" }, 503);
@@ -78,7 +80,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        secret: env.TURNSTILE_SECRET_KEY,
+        secret: authEnv.TURNSTILE_SECRET_KEY,
         response: turnstileToken,
         remoteip: request.headers.get("CF-Connecting-IP") ?? undefined,
       }),
@@ -99,7 +101,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   const normalizedEmail = email.trim().toLowerCase();
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
   try {
-    if (await isLoginRateLimited(env.AUTH_KV, normalizedEmail, ip)) {
+    if (await isLoginRateLimited(authEnv.AUTH_KV, normalizedEmail, ip)) {
       return jsonResponse(
         { error: "Too many unsuccessful sign-in attempts. Wait 15 minutes and try again." },
         429,
@@ -115,12 +117,12 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       if (emailMatches && passwordMatches) matchedAccount = account;
     }
     if (!matchedAccount) {
-      await recordLoginFailure(env.AUTH_KV, normalizedEmail, ip);
+      await recordLoginFailure(authEnv.AUTH_KV, normalizedEmail, ip);
       return jsonResponse({ error: "Incorrect email or password" }, 401);
     }
 
-    await clearLoginFailures(env.AUTH_KV, normalizedEmail, ip);
-    const cookie = await createSessionCookie(env.SESSION_SECRET, env.AUTH_KV, matchedAccount.email);
+    await clearLoginFailures(authEnv.AUTH_KV, normalizedEmail, ip);
+    const cookie = await createSessionCookie(authEnv.SESSION_SECRET, authEnv.AUTH_KV, matchedAccount.email);
     const sessionExpiresAt = Math.floor(Date.now() / 1000) + 8 * 60 * 60;
     return jsonResponse(
       { authenticated: true, email: matchedAccount.email, name: matchedAccount.name, sessionExpiresAt },
