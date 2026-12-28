@@ -9,7 +9,6 @@ export const onRequestGet: PagesFunction<AuthEnv> = async ({ env }) => {
     adminEmail: Boolean(authEnv.ADMIN1_EMAIL?.trim() || authEnv.ADMIN_EMAIL?.trim()),
     adminPassword: Boolean(authEnv.ADMIN1_PASSWORD || authEnv.ADMIN_PASSWORD),
     sessionSecret: sessionSecretReady,
-    turnstileSecret: Boolean(authEnv.TURNSTILE_SECRET_KEY),
     authKv: Boolean(env.AUTH_KV),
   };
   const emailReadiness = getSmtpReadiness(authEnv);
