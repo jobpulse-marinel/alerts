@@ -1,0 +1,55 @@
+name: Deploy JobPulse unified Worker
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "functions/**"
+      - "worker/**"
+      - "package.json"
+      - "package-lock.json"
+      - "bun.lock"
+      - "vite.config.ts"
+      - ".github/workflows/deploy-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jobpulse-worker-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy one Worker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Verify Worker config
+        run: |
+          test -f dist/index.html
+          test -f worker/wrangler.toml
+          ! grep -R "jobpulse-secrets-bridge" worker src functions public
+
+      - name: Deploy unified Worker with direct Secrets Store bindings
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: "1ddc3d5349ac245a6c4bbb5614affa12"
+          command: deploy --config worker/wrangler.toml
