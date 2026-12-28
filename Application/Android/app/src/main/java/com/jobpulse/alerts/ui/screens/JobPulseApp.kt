@@ -132,6 +132,24 @@ fun JobPulseApp(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    var currentTab by remember { mutableStateOf(AppTab.FEED) }
+    var selectedJob by remember { mutableStateOf<Job?>(null) }
+    var showNotifsSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.pendingNotificationJobId, state.jobs) {
+        val targetId = state.pendingNotificationJobId ?: return@LaunchedEffect
+        val target = state.jobs.firstOrNull { it.id == targetId }
+        if (target != null) {
+            currentTab = AppTab.FEED
+            selectedJob = target
+            showNotifsSheet = false
+            viewModel.consumeNotificationJob()
+        } else if (state.jobs.isNotEmpty()) {
+            currentTab = AppTab.FEED
+            showNotifsSheet = true
+            viewModel.consumeNotificationJob()
+        }
+    }
 
     LaunchedEffect(state.toast) {
         val message = state.toast ?: return@LaunchedEffect
@@ -150,9 +168,6 @@ fun JobPulseApp(
         return
     }
 
-    var currentTab by remember { mutableStateOf(AppTab.FEED) }
-    var selectedJob by remember { mutableStateOf<Job?>(null) }
-    var showNotifsSheet by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
     var alertDialogTarget by remember { mutableStateOf<AlertItem?>(null) }
