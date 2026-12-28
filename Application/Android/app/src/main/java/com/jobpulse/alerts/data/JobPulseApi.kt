@@ -101,9 +101,10 @@ class JobPulseApi(
         }
     }
 
-    suspend fun fetchJobs(): JobsResponse = withContext(Dispatchers.IO) {
+    suspend fun fetchJobs(force: Boolean = false): JobsResponse = withContext(Dispatchers.IO) {
+        val endpoint = if (force) "$origin/api/jobs?refresh=1" else "$origin/api/jobs"
         val request = Request.Builder()
-            .url("$origin/api/jobs")
+            .url(endpoint)
             .withSessionHeaders()
             .get()
             .build()
