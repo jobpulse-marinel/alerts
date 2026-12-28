@@ -35,7 +35,7 @@ final class JobPulseAPI {
         self.store = store
         let configured = Bundle.main.object(forInfoDictionaryKey: "JOBPULSE_API_BASE_URL") as? String
         let trimmed = configured?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        self.origin = (trimmed.isEmpty ? "https://alerts-dzx.pages.dev" : trimmed).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        self.origin = (trimmed.isEmpty ? "https://jobpulse-alerts.jobpulse.workers.dev" : trimmed).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
 
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 12
