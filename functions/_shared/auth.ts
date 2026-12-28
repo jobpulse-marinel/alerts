@@ -43,6 +43,7 @@ export type AuthEnv = {
   ADMIN10_PASSWORD?: SecretValue;
   ADMIN10_NAME?: SecretValue;
   SESSION_SECRET?: SecretValue;
+  TURNSTILE_SECRET_KEY?: SecretValue;
   SMTP_SERVER?: SecretValue;
   SMTP_USERNAME?: SecretValue;
   SMTP_PASSWORD?: SecretValue;
