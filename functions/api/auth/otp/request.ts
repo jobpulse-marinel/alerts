@@ -107,7 +107,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       // Ignore cleanup error
     }
     const status = result.code === "not_configured" ? 503 : 502;
-    return jsonResponse({ error: "Couldn't send verification code right now. Email delivery diagnostic: " + result.code + ".", code: "otp_delivery_failed", deliveryCode: result.code }, status);
+    return jsonResponse({ error: "Couldn't send verification code right now. Email delivery diagnostic: " + result.code + (result.stage ? " at " + result.stage : "") + (result.smtpCode ? " (SMTP " + result.smtpCode + ")" : "") + ".", code: "otp_delivery_failed", deliveryCode: result.code, deliveryStage: result.stage, smtpCode: result.smtpCode, serverMessage: result.serverMessage }, status);
   }
 
   return jsonResponse({ ok: true, sent: true, expiresInSeconds: OTP_TTL_SECONDS });
