@@ -8,7 +8,7 @@ Native **Swift + SwiftUI (iOS 17+)** app for iPhone and iPad connected to the ex
 ## Features
 
 - **Same backend & authentication** — Checks `__Host-jobpulse_session` against `GET /api/auth/session`, signs in via a scoped same-origin `WKWebView` using password verification and email OTP (`POST /api/auth/login`), and signs out cleanly via `POST /api/auth/logout`.
-- **Keychain session storage** — Stores the session cookie securely in **iOS Keychain** (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`).
+- **Persistent one-year session** — Stores the signed HttpOnly session cookie securely in **iOS Keychain** (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) across app restarts. The server enforces a fixed 365-day expiry; manual sign-out, revocation, or clearing app data requires a new login.
 - **Live remote job feed** — Pulls `GET /api/jobs` across the 8 remote-only sources with native `.searchable`, pull-to-refresh, category & job-type filters, Salary/Newest sort, saved bookmarks (All / To apply / Applied + `ShareLink` export), applied status, and HTTPS host-validated Apply links.
 - **Per-posting & digest alerts** — Create, edit, pause, resume, and delete full alert rules (keyword, category, source, job type, min salary, frequency, delivery mode, email toggle), add quick presets, preview escaped HTML alert emails in a JavaScript-disabled `WKWebView`, and send via `POST /api/notifications/send`.
 - **Adaptive iPhone & iPad UI** — Uses native `TabView` on compact iPhone screens and `NavigationSplitView` sidebar + adaptive multi-column `LazyVGrid` on iPad and landscape widths, with `Assets.xcassets` (`AppIcon` 1024×1024 RGB + `AccentColor`).
