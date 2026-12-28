@@ -22,6 +22,7 @@ export type SmtpEnv = {
   SMTP_PASSWORD?: string;
   SMTP_PORT?: string;
   ALERT_FROM_EMAIL?: string;
+  EMAIL_FROM?: string;
   ALERT_TO_EMAIL?: string;
   ADMIN_EMAIL?: string;
   ADMIN1_EMAIL?: string;
@@ -191,7 +192,7 @@ export function parseSmtpServer(
 }
 
 export function resolveFromMailbox(env: SmtpEnv): { address: string; displayName: string } | null {
-  const explicit = env.ALERT_FROM_EMAIL?.trim();
+  const explicit = env.EMAIL_FROM?.trim() || env.ALERT_FROM_EMAIL?.trim();
   if (explicit) return parseMailbox(explicit);
   // AWS SES SMTP usernames are generated credentials, not sender addresses.
   // Use the already-configured administrator mailbox as the sender fallback.
