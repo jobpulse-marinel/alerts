@@ -1,6 +1,6 @@
 # Android Deployment Guide (JobPulse)
 
-This guide covers building, signing, and releasing **JobPulse for Android** to internal testing or Google Play while connected to your live Cloudflare Pages backend.
+This guide covers building, signing, and releasing **JobPulse for Android** to internal testing or Google Play while connected to your live unified Cloudflare Worker backend.
 
 ---
 
@@ -8,7 +8,7 @@ This guide covers building, signing, and releasing **JobPulse for Android** to i
 
 Open `<your-backend-url>/api/health` in a browser and confirm:
 - `ok: true`
-- `authConfigured: true` (all 4 auth secrets + `AUTH_KV` bound on Cloudflare Pages)
+- `authConfigured: true` (all 4 auth secrets + `AUTH_KV` bound on Cloudflare Worker)
 - `emailConfigured: true` (optional — required only for sending HTML alert emails)
 
 Confirm your Turnstile widget allows the exact hostname configured in `JOBPULSE_BASE_URL` (for example `alerts-dzx.pages.dev` or your custom domain).
@@ -20,7 +20,7 @@ Confirm your Turnstile widget allows the exact hostname configured in `JOBPULSE_
 By default, `app/build.gradle.kts` sets:
 
 ```kotlin
-BuildConfig.JOBPULSE_BASE_URL = "https://alerts-dzx.pages.dev"
+BuildConfig.JOBPULSE_BASE_URL = "https://jobpulse-alerts.jobpulse.workers.dev"
 ```
 
 To target a different domain or staging deployment without editing source files, pass a Gradle property:
@@ -59,10 +59,10 @@ Configure signing using environment variables (or Android Studio **Build → Gen
 cd Application/Android
 
 # Google Play App Bundle (R8 shrinking enabled)
-./gradlew bundleRelease -PJOBPULSE_BASE_URL=https://alerts-dzx.pages.dev
+./gradlew bundleRelease -PJOBPULSE_BASE_URL=https://jobpulse-alerts.jobpulse.workers.dev
 
 # Or standalone signed APK for direct testing
-./gradlew assembleRelease -PJOBPULSE_BASE_URL=https://alerts-dzx.pages.dev
+./gradlew assembleRelease -PJOBPULSE_BASE_URL=https://jobpulse-alerts.jobpulse.workers.dev
 ```
 
 Outputs:
@@ -92,7 +92,7 @@ Outputs:
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| App shows "Sign-in isn't ready yet" | Backend auth secrets or `AUTH_KV` missing on Cloudflare Pages | Check `<url>/api/health` and complete Cloudflare Pages setup (see root `DEPLOYMENT.md`). |
+| App shows "Sign-in isn't ready yet" | Backend auth secrets or `AUTH_KV` missing on Cloudflare Worker | Check `<url>/api/health` and complete Cloudflare Worker setup (see root `DEPLOYMENT.md`). |
 | No notifications appear on Android 13+ | `POST_NOTIFICATIONS` denied or channel muted | Tap **System settings** inside the app's **Settings** tab to enable notifications and sound. |
 | Sound doesn't play on test alert | Device is in Silent/Vibrate mode or Alert channel is muted | Raise ringer volume or tap **Sound settings** to restore high importance on the **Job Alerts** channel. |
 | Background alerts feel delayed | Android Doze / battery optimization throttling `WorkManager` | Android guarantees minimum 15-minute intervals and may defer under battery saver. |
