@@ -264,7 +264,7 @@ export function LoginScreen({
       if (response.ok && result?.otpRequired) {
         setOtpRequired(true);
         setPassword("");
-        setError("A 6-digit sign-in code was sent to your administrator email.");
+        setError("");
         return;
       }
 
@@ -443,12 +443,21 @@ export function LoginScreen({
                       inputMode="numeric"
                       autoComplete="one-time-code"
                       maxLength={6}
+                      autoFocus
                       value={otpCode}
                       onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                       placeholder="Enter 6-digit code"
                       className="mt-1.5 h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 text-[14px] tracking-[0.25em] text-[var(--ink)] outline-none focus:border-[var(--ink)]"
                     />
-                    <p className="mt-1.5 text-[12px] text-[var(--muted)]">Check your inbox. The code expires shortly.</p>
+                    <p className="mt-1.5 text-[12px] text-[var(--muted)]">We emailed a 6-digit code to {email.trim()}. It expires shortly.</p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => { setOtpRequired(false); setOtpCode(""); setError(""); retryTurnstile(); }}
+                      className="mt-2 text-[12px] font-medium text-[var(--ink)] underline underline-offset-2"
+                    >
+                      Start over or get a new code
+                    </button>
                   </div>
                 )}
 
