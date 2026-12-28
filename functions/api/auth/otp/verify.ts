@@ -6,6 +6,7 @@ import {
   getAdminAccounts,
   isSameOrigin,
   jsonResponse,
+  resolveAuthEnv,
   type AuthEnv,
   type PagesFunction,
 } from "../../../_shared/auth";
@@ -26,6 +27,7 @@ const MAX_BODY_BYTES = 8 * 1024;
 const OTP_CODE_RE = /^\d{6}$/;
 
 export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
+  const authEnv = await resolveAuthEnv(env);
   if (!isSameOrigin(request)) {
     return jsonResponse({ error: "Request not allowed" }, 403);
   }
@@ -53,18 +55,18 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     return jsonResponse({ error: "Enter a valid email address and 6-digit code." }, 400);
   }
 
-  if (!env.AUTH_KV || !env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
+  if (!authEnv.AUTH_KV || !authEnv.SESSION_SECRET || authEnv.SESSION_SECRET.length < 32) {
     return jsonResponse({ error: "Verification codes aren't ready yet.", code: "auth_not_configured" }, 503);
   }
 
-  if (purpose === "verify" && !await hasValidSession(request, env.SESSION_SECRET, env.AUTH_KV)) {
+  if (purpose === "verify" && !await hasValidSession(request, authEnv.SESSION_SECRET, authEnv.AUTH_KV)) {
     return jsonResponse({ error: "Authentication required" }, 401);
   }
 
   const key = await otpChallengeKey(purpose, normalizedEmail);
   let record: OtpRecord | null = null;
   try {
-    const raw = await env.AUTH_KV.get(key);
+    const raw = await authEnv.AUTH_KV.get(key);
     if (raw) {
       record = JSON.parse(raw) as OtpRecord;
     }
@@ -78,22 +80,22 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
 
   if ((record.attempts ?? 0) >= OTP_MAX_ATTEMPTS) {
     try {
-      await env.AUTH_KV.delete(key);
+      await authEnv.AUTH_KV.delete(key);
     } catch {
       // Ignore cleanup error
     }
     return jsonResponse({ error: "Too many incorrect attempts. Request a new code." }, 429);
   }
 
-  const candidateHash = await hmacOtpCode(env.SESSION_SECRET, purpose, normalizedEmail, code);
+  const candidateHash = await hmacOtpCode(authEnv.SESSION_SECRET, purpose, normalizedEmail, code);
   if (!constantTimeEqual(candidateHash, record.hash)) {
     const nextAttempts = (record.attempts ?? 0) + 1;
     try {
       if (nextAttempts >= OTP_MAX_ATTEMPTS) {
-        await env.AUTH_KV.delete(key);
+        await authEnv.AUTH_KV.delete(key);
       } else {
         const remainingTtl = Math.max(30, Math.ceil((record.expiresAt - Date.now()) / 1000));
-        await env.AUTH_KV.put(
+        await authEnv.AUTH_KV.put(
           key,
           JSON.stringify({ ...record, attempts: nextAttempts }),
           { expirationTtl: Math.min(OTP_TTL_SECONDS, remainingTtl) },
@@ -107,7 +109,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
 
   // Single-use: consume the challenge immediately
   try {
-    await env.AUTH_KV.delete(key);
+    await authEnv.AUTH_KV.delete(key);
   } catch {
     // Continue only after challenge is verified; surface failure if unable to invalidate
     return jsonResponse({ error: "Verification is temporarily unavailable.", code: "auth_unavailable" }, 503);
@@ -120,8 +122,8 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       return jsonResponse({ error: "Invalid or expired verification code." }, 401);
     }
     try {
-      await clearLoginFailures(env.AUTH_KV, normalizedEmail, clientIp(request));
-      const cookie = await createSessionCookie(env.SESSION_SECRET, env.AUTH_KV, adminAccount.email);
+      await clearLoginFailures(authEnv.AUTH_KV, normalizedEmail, clientIp(request));
+      const cookie = await createSessionCookie(authEnv.SESSION_SECRET, authEnv.AUTH_KV, adminAccount.email);
       return jsonResponse(
         { authenticated: true, email: adminAccount.email, name: adminAccount.name },
         200,
@@ -134,7 +136,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
 
   try {
     const vKey = await verifiedEmailKey(normalizedEmail);
-    await env.AUTH_KV.put(vKey, new Date().toISOString(), { expirationTtl: EMAIL_VERIFIED_TTL_SECONDS });
+    await authEnv.AUTH_KV.put(vKey, new Date().toISOString(), { expirationTtl: EMAIL_VERIFIED_TTL_SECONDS });
   } catch {
     // Non-fatal
   }
