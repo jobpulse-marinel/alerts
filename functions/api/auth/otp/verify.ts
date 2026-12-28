@@ -116,7 +116,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   }
 
   if (purpose === "login") {
-    const adminAccount = getAdminAccounts(env).find((account) => constantTimeEqual(normalizedEmail, account.email.toLowerCase()));
+    const adminAccount = getAdminAccounts(authEnv).find((account) => constantTimeEqual(normalizedEmail, account.email.toLowerCase()));
     const adminEmail = adminAccount?.email.toLowerCase() ?? "";
     if (!adminAccount) {
       return jsonResponse({ error: "Invalid or expired verification code." }, 401);
