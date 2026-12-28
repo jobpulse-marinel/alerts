@@ -117,7 +117,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     const sent = await sendSmtpEmail(authEnv, { to: normalizedEmail, subject: rendered.subject, html: rendered.html, text: rendered.text });
     if (!sent.ok) {
       await authEnv.AUTH_KV.delete(key);
-      return jsonResponse({ code: "otp_delivery_failed", error: "Couldn't send the sign-in verification code." }, 502);
+      return jsonResponse({ code: "otp_delivery_failed", deliveryCode: sent.code, error: "Couldn't send the sign-in verification code. Email delivery diagnostic: " + sent.code + "." }, sent.code === "not_configured" || sent.code === "invalid_config" ? 503 : 502);
     }
     await clearLoginFailures(authEnv.AUTH_KV, normalizedEmail, ip);
     return jsonResponse({ otpRequired: true, email: matchedAccount.email, expiresInSeconds: OTP_TTL_SECONDS });
