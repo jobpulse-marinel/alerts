@@ -88,8 +88,7 @@ struct LoginContainerView: View {
     }
 }
 
-/// Scoped same-origin WKWebView so Cloudflare Turnstile verification and
-/// __Host-jobpulse_session cookies work identically to the web deployment.
+/// Scoped same-origin WKWebView for email-OTP sign-in and session cookies.
 struct LoginWKWebView: UIViewRepresentable {
     let origin: String
     let onSessionCaptured: (String) -> Void
@@ -130,7 +129,7 @@ struct LoginWKWebView: UIViewRepresentable {
                 return .allow
             }
             guard scheme == "https", let host = url.host?.lowercased() else { return .cancel }
-            if host == allowedHost || host == "challenges.cloudflare.com" || host.hasSuffix(".challenges.cloudflare.com") {
+            if host == allowedHost {
                 return .allow
             }
             return .cancel
