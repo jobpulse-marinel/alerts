@@ -726,6 +726,20 @@ private struct NotificationsSheet: View {
                                 Text(item.reason).font(.system(size: 11.5)).foregroundStyle(JpTheme.faint)
                             }
                         }
+                        if item.matchedJobs.count > 1 {
+                            ForEach(item.matchedJobs) { job in
+                                Button {
+                                    viewModel.markRead(item.id)
+                                    onSelectJob(job)
+                                } label: {
+                                    Text("↳ \(job.title) · \(job.company)")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(JpTheme.ink)
+                                        .lineLimit(2)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                        }
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) { viewModel.dismissNotif(item.id) } label: {
                                 Label("Dismiss", systemImage: "xmark")
