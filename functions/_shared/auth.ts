@@ -102,8 +102,10 @@ export function getAdminAccounts(env: ResolvedAuthEnv): AdminAccount[] {
     }
   }
   // Backward compatibility while migrating the original single-admin deployment.
-  if (accounts.length === 0 && env.ADMIN_EMAIL?.trim() && env.ADMIN_PASSWORD) {
-    accounts.push({ email: env.ADMIN_EMAIL.trim(), password: env.ADMIN_PASSWORD, name: "Administrator" });
+  const legacyEmail = typeof env.ADMIN_EMAIL === "string" ? env.ADMIN_EMAIL.trim() : "";
+  const legacyPassword = typeof env.ADMIN_PASSWORD === "string" ? env.ADMIN_PASSWORD : "";
+  if (accounts.length === 0 && legacyEmail && legacyPassword) {
+    accounts.push({ email: legacyEmail, password: legacyPassword, name: "Administrator" });
   }
   return accounts;
 }
@@ -111,8 +113,9 @@ export function getAdminAccounts(env: ResolvedAuthEnv): AdminAccount[] {
 export function hasAuthConfig(env: ResolvedAuthEnv): env is ConfiguredAuthEnv {
   return Boolean(
     getAdminAccounts(env).length > 0
-    && env.SESSION_SECRET
+    && typeof env.SESSION_SECRET === "string"
     && env.SESSION_SECRET.length >= 32
+    && typeof env.TURNSTILE_SECRET_KEY === "string"
     && env.TURNSTILE_SECRET_KEY
     && env.AUTH_KV,
   );
@@ -275,7 +278,7 @@ export async function resolveAuthEnv(env: AuthEnv): Promise<ResolvedAuthEnv> {
   ] as const;
   const resolved: Record<string, unknown> = { ...env };
   await Promise.all(keys.map(async (key) => {
-    const value = (env as Record<string, unknown>)[key];
+    const value = (env as unknown as Record<string, unknown>)[key];
     if (value && typeof value === "object" && "get" in value && typeof value.get === "function") {
       resolved[key] = await (value as SecretsStoreSecretLike).get();
     }
