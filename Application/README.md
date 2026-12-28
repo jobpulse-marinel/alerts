@@ -1,6 +1,6 @@
 # JobPulse Native Mobile Applications
 
-This folder contains the native **Android** and **iOS** companion apps for **JobPulse**. Both apps connect directly to the **exact same backend and API endpoints** as the web app (default: `https://alerts-dzx.pages.dev`, configurable per build) and follow the same minimalist design system, alert rules, and notification sound tones.
+This folder contains the native **Android** and **iOS** companion apps for **JobPulse**. Both apps connect directly to the **exact same backend and API endpoints** as the web app (default: `https://jobpulse-alerts.jobpulse.workers.dev`, configurable per build) and follow the same minimalist design system, alert rules, and notification sound tones.
 
 | Platform | Folder | Stack | Guides |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Both mobile apps consume the exact same Cloudflare Pages Functions (or Express `
 | --- | --- | --- | --- |
 | `/api/health` | `GET` | No | Checks `ok`, `remoteOnly`, `sourcesCount`, `authConfigured`, `authReadiness`, `emailConfigured`, `emailReadiness`, `otpConfigured`, and `kvBound` |
 | `/api/auth/session` | `GET` | Cookie | Verifies `__Host-jobpulse_session`, returns `authenticated`, `authConfigured`, `email`, and `sessionExpiresAt` (or `code`: `auth_not_configured` / `auth_unavailable`) |
-| `/api/auth/login` | `POST` | Same-origin + Turnstile | Completed inside a scoped same-origin WebView/WKWebView so Cloudflare Turnstile (`action: "login"`, matching hostname) and `__Host-jobpulse_session` work identically to web with zero security bypass |
+| `/api/auth/login` | `POST` | Same-origin | Checks administrator credentials and sends a rate-limited 6-digit email OTP through SMTP; no Turnstile challenge |
 | `/api/auth/logout` | `POST` | Same-origin + Cookie | Revokes server-side KV session and clears local encrypted/Keychain cookie |
 | `/api/auth/otp/request` | `POST` | Same-origin (Cookie for `verify`) | Sends a single-use 6-digit OTP code via SMTP (hashed in `AUTH_KV`, 10m TTL, rate-limited) |
 | `/api/auth/otp/verify` | `POST` | Same-origin (Cookie for `verify`) | Constant-time verification of the 6-digit OTP code |
@@ -26,7 +26,7 @@ Both mobile apps consume the exact same Cloudflare Pages Functions (or Express `
 | `/api/notifications/send` | `POST` | Same-origin + Cookie | Sends per-posting (up to 5) or digest (up to 20) email alerts via SMTP with 7-day KV deduplication |
 | `/api/notifications/test` | `POST` | Same-origin + Cookie | Sends a styled test email over SMTP to verify delivery |
 
-> **Security note:** No secrets, admin passwords, Turnstile secret keys, or SMTP credentials are ever shipped in the Android or iOS app binaries. Session cookies are stored in **Android EncryptedSharedPreferences (Keystore)** and **iOS Keychain**.
+> **Security note:** No secrets, admin passwords, or SMTP credentials are ever shipped in the Android or iOS app binaries. Session cookies are stored in **Android EncryptedSharedPreferences (Keystore)** and **iOS Keychain**.
 
 ---
 
