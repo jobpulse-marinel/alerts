@@ -27,9 +27,12 @@ struct PermissionsSectionView: View {
                     set: { enabled in
                         if enabled && !isAuthorized {
                             Task {
-                                _ = await notifications.requestPermission()
-                                viewModel.prefs.pushEnabled = true
+                                let granted = await notifications.requestPermission()
+                                viewModel.prefs.pushEnabled = granted
                                 viewModel.persistPrefs()
+                                if !granted {
+                                    viewModel.showToast("Notifications were not enabled. Check iOS Settings to allow them.")
+                                }
                             }
                         } else {
                             viewModel.prefs.pushEnabled = enabled
@@ -51,7 +54,14 @@ struct PermissionsSectionView: View {
                 HStack(spacing: 8) {
                     if !isAuthorized {
                         Button {
-                            Task { _ = await notifications.requestPermission() }
+                            Task {
+                                let granted = await notifications.requestPermission()
+                                viewModel.prefs.pushEnabled = granted
+                                viewModel.persistPrefs()
+                                if !granted {
+                                    viewModel.showToast("Notifications were not enabled. Check iOS Settings to allow them.")
+                                }
+                            }
                         } label: {
                             Label("Allow", systemImage: "bell.badge")
                                 .font(.system(size: 12.5, weight: .medium))
@@ -63,7 +73,14 @@ struct PermissionsSectionView: View {
                         }
 
                         Button {
-                            Task { _ = await notifications.requestPermission(provisional: true) }
+                            Task {
+                                let granted = await notifications.requestPermission(provisional: true)
+                                viewModel.prefs.pushEnabled = granted
+                                viewModel.persistPrefs()
+                                if !granted {
+                                    viewModel.showToast("Quiet notifications could not be enabled.")
+                                }
+                            }
                         } label: {
                             Text("Deliver quietly")
                                 .font(.system(size: 12.5, weight: .medium))
