@@ -101,6 +101,7 @@ final class JobPulseAPI {
         _ = try? await session.data(for: req)
     }
 
+    // force=true bypasses the shared feed cache for manual and foreground refreshes.
     func fetchJobs(force: Bool = false) async throws -> JobsResponse {
         let req = try makeRequest(path: force ? "/api/jobs?refresh=1" : "/api/jobs")
         let (data, res) = try await session.data(for: req)
