@@ -5,6 +5,12 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.Modifier
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -26,10 +32,19 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             JobPulseTheme {
-                JobPulseApp(
-                    viewModel = viewModel,
-                    onRequestNotificationPermission = ::promptNotificationPermission,
-                )
+                // Keep every native screen inside the phone's safe drawing area.
+                // This prevents the status/notification bar and gesture/navigation bar
+                // from covering login, dashboard, sheets, and bottom navigation.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing),
+                ) {
+                    JobPulseApp(
+                        viewModel = viewModel,
+                        onRequestNotificationPermission = ::promptNotificationPermission,
+                    )
+                }
             }
         }
     }
