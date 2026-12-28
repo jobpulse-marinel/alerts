@@ -16,6 +16,22 @@ import {
   type PagesFunction,
 } from "../../_shared/auth";
 
+async function verifyTurnstile(token: string, secret: string, request: Request): Promise<boolean> {
+  const form = new URLSearchParams({ secret, response: token });
+  const remoteIp = request.headers.get("CF-Connecting-IP");
+  if (remoteIp) form.set("remoteip", remoteIp);
+  const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: form,
+  });
+  if (!response.ok) return false;
+  const result = await response.json() as { success?: boolean; hostname?: string; action?: string };
+  return result.success === true
+    && result.hostname?.toLowerCase() === new URL(request.url).hostname.toLowerCase()
+    && result.action === "login";
+}
+
 export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
   let authEnv: Awaited<ReturnType<typeof resolveAuthEnv>>;
   try {
@@ -68,7 +84,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   }
 
   if (!body || typeof body !== "object" || Array.isArray(body)) return jsonResponse({ error: "Invalid request" }, 400);
-  const { email, password } = body as { email?: unknown; password?: unknown };
+  const { email, password, turnstileToken } = body as { email?: unknown; password?: unknown; turnstileToken?: unknown };
   if (
     typeof email !== "string"
     || typeof password !== "string"
@@ -77,6 +93,20 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     || email.length > 320
     || password.length > 1024
   ) return jsonResponse({ error: "Invalid email or password" }, 400);
+
+  if (typeof turnstileToken !== "string" || !turnstileToken.trim() || turnstileToken.length > 2048) {
+    return jsonResponse({ code: "turnstile_required", error: "Complete the security check and try again." }, 400);
+  }
+  if (typeof authEnv.TURNSTILE_SECRET_KEY !== "string" || !authEnv.TURNSTILE_SECRET_KEY.trim()) {
+    return jsonResponse({ code: "turnstile_not_configured", error: "Security verification is not configured." }, 503);
+  }
+  try {
+    if (!await verifyTurnstile(turnstileToken, authEnv.TURNSTILE_SECRET_KEY, request)) {
+      return jsonResponse({ code: "turnstile_failed", error: "Security verification failed. Please try again." }, 403);
+    }
+  } catch {
+    return jsonResponse({ code: "turnstile_unavailable", error: "Security verification is temporarily unavailable." }, 503);
+  }
 
   const normalizedEmail = email.trim().toLowerCase();
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
