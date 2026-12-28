@@ -1,6 +1,6 @@
 # JobPulse for iOS
 
-Native **Swift + SwiftUI (iOS 17+)** app for iPhone and iPad connected to the exact same JobPulse backend and API (`https://alerts-dzx.pages.dev` by default).
+Native **Swift + SwiftUI (iOS 17+)** app for iPhone and iPad connected to the exact same JobPulse backend and API (`https://jobpulse-alerts.jobpulse.workers.dev` by default).
 
 - **Deployment guide:** [`./DEPLOYMENT.md`](./DEPLOYMENT.md)
 - **Shared API overview:** [`../README.md`](../README.md)
@@ -44,7 +44,7 @@ open JobPulse.xcodeproj
 ```
 
 1. Select your Apple Developer **Team** under **JobPulse → Signing & Capabilities**.
-2. To change the backend URL, update `JOBPULSE_API_BASE_URL` in `JobPulse/Info.plist` (default: `https://alerts-dzx.pages.dev`).
+2. To change the backend URL, update `JOBPULSE_API_BASE_URL` in `JobPulse/Info.plist` (default: `https://jobpulse-alerts.jobpulse.workers.dev`).
 3. Build and run on an iOS 17+ simulator or device.
 
 ## Project structure
