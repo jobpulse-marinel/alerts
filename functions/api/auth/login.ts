@@ -83,9 +83,9 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   try {
     if (await isLoginRateLimited(authEnv.AUTH_KV, normalizedEmail, ip)) {
       return jsonResponse(
-        { error: "Too many unsuccessful sign-in attempts. Wait 15 minutes and try again." },
+        { error: "Too many unsuccessful sign-in attempts. Wait 1 minute and try again." },
         429,
-        { "Retry-After": "900" },
+        { "Retry-After": "60" },
       );
     }
 
