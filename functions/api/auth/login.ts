@@ -17,7 +17,12 @@ import {
 } from "../../_shared/auth";
 
 export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
-  const authEnv = await resolveAuthEnv(env);
+  let authEnv: Awaited<ReturnType<typeof resolveAuthEnv>>;
+  try {
+    authEnv = await resolveAuthEnv(env);
+  } catch {
+    return jsonResponse({ code: "secret_store_unavailable", error: "Unable to read the administrator credentials from Cloudflare Secrets Store. Check the Worker secret bindings and access." }, 503);
+  }
   if (!isSameOrigin(request)) return jsonResponse({ error: "Request not allowed" }, 403);
   if (!hasAuthConfig(authEnv)) {
     return jsonResponse({ code: "auth_not_configured", error: "Login security is not configured" }, 503);
