@@ -39,7 +39,6 @@
 # ADMIN10_EMAIL=admin10@example.com
 # ADMIN10_PASSWORD=replace-with-a-long-random-password
 SESSION_SECRET=replace-with-output-from-openssl-rand-base64-32
-TURNSTILE_SECRET_KEY=replace-with-your-local-turnstile-secret
 # Optional legacy single-admin migration fallback (used only if no ADMIN1..ADMIN10 pairs exist)
 # ADMIN_EMAIL=admin@example.com
 # ADMIN_PASSWORD=replace-with-a-long-random-password
