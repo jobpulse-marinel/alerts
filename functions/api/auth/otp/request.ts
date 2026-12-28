@@ -70,7 +70,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   }
 
   // Prevent account enumeration and open email relaying on unauthenticated login requests
-  if (purpose === "login" && !getAdminAccounts(env).some((account) => constantTimeEqual(normalizedEmail, account.email.toLowerCase()))) {
+  if (purpose === "login" && !getAdminAccounts(authEnv).some((account) => constantTimeEqual(normalizedEmail, account.email.toLowerCase()))) {
     return jsonResponse({ ok: true, sent: true, expiresInSeconds: OTP_TTL_SECONDS });
   }
 
