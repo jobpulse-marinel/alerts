@@ -110,6 +110,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
 
   const normalizedEmail = email.trim().toLowerCase();
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  let securityStage = "login_rate_limit_read";
   try {
     if (await isLoginRateLimited(authEnv.AUTH_KV, normalizedEmail, ip)) {
       return jsonResponse(
@@ -127,6 +128,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       if (emailMatches && passwordMatches) matchedAccount = account;
     }
     if (!matchedAccount) {
+      securityStage = "login_failure_write";
       await recordLoginFailure(authEnv.AUTH_KV, normalizedEmail, ip);
       return jsonResponse({ error: "Incorrect email or password" }, 401);
     }
@@ -134,24 +136,30 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     if (!hasSmtpConfig(authEnv)) {
       return jsonResponse({ code: "smtp_not_configured", error: "Email verification is not configured" }, 503);
     }
+    securityStage = "otp_rate_limit_read";
     if (await isOtpRateLimited(authEnv.AUTH_KV, "login", normalizedEmail, ip)) {
       return jsonResponse({ error: "Too many verification requests. Wait and try again." }, 429);
     }
+    securityStage = "otp_rate_limit_write";
     await recordOtpRequest(authEnv.AUTH_KV, "login", normalizedEmail, ip);
     const code = generateOtpCode();
     const hash = await hmacOtpCode(authEnv.SESSION_SECRET, "login", normalizedEmail, code);
     const challenge: OtpRecord = { hash, attempts: 0, purpose: "login", expiresAt: Date.now() + OTP_TTL_SECONDS * 1000 };
     const key = await otpChallengeKey("login", normalizedEmail);
+    securityStage = "otp_challenge_write";
     await authEnv.AUTH_KV.put(key, JSON.stringify(challenge), { expirationTtl: OTP_TTL_SECONDS });
     const rendered = renderOtpEmail({ code, expiresMinutes: OTP_EXPIRES_MINUTES, purpose: "login", dashboardUrl: new URL(request.url).origin });
+    securityStage = "otp_email_send";
     const sent = await sendSmtpEmail(authEnv, { to: normalizedEmail, subject: rendered.subject, html: rendered.html, text: rendered.text });
     if (!sent.ok) {
+      securityStage = "otp_challenge_cleanup";
       await authEnv.AUTH_KV.delete(key);
       return jsonResponse({ code: "otp_delivery_failed", deliveryCode: sent.code, error: "Couldn't send the sign-in verification code. Email delivery diagnostic: " + sent.code + "." }, sent.code === "not_configured" || sent.code === "invalid_config" ? 503 : 502);
     }
+    securityStage = "login_failure_clear";
     await clearLoginFailures(authEnv.AUTH_KV, normalizedEmail, ip);
     return jsonResponse({ otpRequired: true, email: matchedAccount.email, expiresInSeconds: OTP_TTL_SECONDS });
   } catch {
-    return jsonResponse({ error: "Login security storage is temporarily unavailable. Please try again." }, 503);
+    return jsonResponse({ code: "auth_storage_unavailable", stage: securityStage, error: securityStage === "otp_email_send" ? "The verification email service is temporarily unavailable." : "Login security storage is temporarily unavailable. Please try again." }, 503);
   }
 };
