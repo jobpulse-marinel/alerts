@@ -81,7 +81,7 @@ export function jsonResponse(data: unknown, status = 200, headers: HeadersInit =
   });
 }
 
-type SecretFieldNames = "ADMIN_EMAIL" | "ADMIN_PASSWORD" | "SESSION_SECRET" | "SMTP_SERVER" | "SMTP_USERNAME" | "SMTP_PASSWORD" | "SMTP_PORT" | "ALERT_FROM_EMAIL" | "ALERT_TO_EMAIL" | `ADMIN${1|2|3|4|5|6|7|8|9|10}_EMAIL` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_PASSWORD` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_NAME`;
+type SecretFieldNames = "ADMIN_EMAIL" | "ADMIN_PASSWORD" | "SESSION_SECRET" | "TURNSTILE_SECRET_KEY" | "SMTP_SERVER" | "SMTP_USERNAME" | "SMTP_PASSWORD" | "SMTP_PORT" | "ALERT_FROM_EMAIL" | "ALERT_TO_EMAIL" | `ADMIN${1|2|3|4|5|6|7|8|9|10}_EMAIL` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_PASSWORD` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_NAME`;
 export type ResolvedAuthEnv = Omit<AuthEnv, SecretFieldNames> & { [K in SecretFieldNames]?: string };
 
 export type ConfiguredAuthEnv = ResolvedAuthEnv & {
