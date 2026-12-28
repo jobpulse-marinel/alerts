@@ -11,7 +11,9 @@
     "start": "NODE_ENV=production tsx server.ts",
     "preview": "vite preview",
     "cf:dev": "npm run build && npx wrangler pages dev dist",
-    "cf:deploy": "npm run build && npx wrangler pages deploy dist --project-name alerts --branch main"
+    "cf:deploy": "npm run build && npx wrangler pages deploy dist --project-name alerts --branch main",
+    "cf:worker:build": "npm run build",
+    "cf:worker:deploy": "npm run build && npx wrangler deploy --config worker/wrangler.toml"
   },
   "dependencies": {
     "@types/express": "^5.0.6",
