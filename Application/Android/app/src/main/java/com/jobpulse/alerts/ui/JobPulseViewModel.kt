@@ -174,7 +174,7 @@ class JobPulseViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             try {
-                val res = api.fetchJobs()
+                val res = api.fetchJobs(force = true)
                 val prevSeen = store.loadSeenJobIds()
                 val newIds = if (prevSeen.isEmpty()) emptySet() else res.jobs.filter { !prevSeen.contains(it.id) }.map { it.id }.toSet()
                 lastNewIds = newIds
