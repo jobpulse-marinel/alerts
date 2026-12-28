@@ -43,7 +43,6 @@ export type AuthEnv = {
   ADMIN10_PASSWORD?: SecretValue;
   ADMIN10_NAME?: SecretValue;
   SESSION_SECRET?: SecretValue;
-  TURNSTILE_SECRET_KEY?: SecretValue;
   SMTP_SERVER?: SecretValue;
   SMTP_USERNAME?: SecretValue;
   SMTP_PASSWORD?: SecretValue;
@@ -80,12 +79,11 @@ export function jsonResponse(data: unknown, status = 200, headers: HeadersInit =
   });
 }
 
-type SecretFieldNames = "ADMIN_EMAIL" | "ADMIN_PASSWORD" | "SESSION_SECRET" | "TURNSTILE_SECRET_KEY" | "SMTP_SERVER" | "SMTP_USERNAME" | "SMTP_PASSWORD" | "SMTP_PORT" | "ALERT_FROM_EMAIL" | "ALERT_TO_EMAIL" | `ADMIN${1|2|3|4|5|6|7|8|9|10}_EMAIL` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_PASSWORD` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_NAME`;
+type SecretFieldNames = "ADMIN_EMAIL" | "ADMIN_PASSWORD" | "SESSION_SECRET" | "SMTP_SERVER" | "SMTP_USERNAME" | "SMTP_PASSWORD" | "SMTP_PORT" | "ALERT_FROM_EMAIL" | "ALERT_TO_EMAIL" | `ADMIN${1|2|3|4|5|6|7|8|9|10}_EMAIL` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_PASSWORD` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_NAME`;
 export type ResolvedAuthEnv = Omit<AuthEnv, SecretFieldNames> & { [K in SecretFieldNames]?: string };
 
 export type ConfiguredAuthEnv = ResolvedAuthEnv & {
   SESSION_SECRET: string;
-  TURNSTILE_SECRET_KEY: string;
   AUTH_KV: KVNamespaceLike;
 };
 
@@ -115,8 +113,6 @@ export function hasAuthConfig(env: ResolvedAuthEnv): env is ConfiguredAuthEnv {
     getAdminAccounts(env).length > 0
     && typeof env.SESSION_SECRET === "string"
     && env.SESSION_SECRET.length >= 32
-    && typeof env.TURNSTILE_SECRET_KEY === "string"
-    && env.TURNSTILE_SECRET_KEY
     && env.AUTH_KV,
   );
 }
@@ -273,7 +269,7 @@ export async function resolveAuthEnv(env: AuthEnv): Promise<ResolvedAuthEnv> {
     ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_EMAIL`),
     ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_PASSWORD`),
     ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_NAME`),
-    "SESSION_SECRET", "TURNSTILE_SECRET_KEY", "SMTP_SERVER", "SMTP_USERNAME",
+    "SESSION_SECRET", "SMTP_SERVER", "SMTP_USERNAME",
     "SMTP_PASSWORD", "SMTP_PORT", "ALERT_FROM_EMAIL", "ALERT_TO_EMAIL",
   ] as const;
   const resolved: Record<string, unknown> = { ...env };
