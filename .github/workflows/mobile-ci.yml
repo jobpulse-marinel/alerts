@@ -1,0 +1,64 @@
+name: Native mobile verification
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "Application/Android/**"
+      - "Application/iOS/**"
+      - ".github/workflows/mobile-ci.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "Application/Android/**"
+      - "Application/iOS/**"
+      - ".github/workflows/mobile-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android debug build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Android app
+        run: gradle -p Application/Android :app:assembleDebug -PJOBPULSE_BASE_URL=https://jobpulse-alerts.jobpulse.workers.dev
+      - name: Verify APK artifact
+        run: test -s Application/Android/app/build/outputs/apk/debug/app-debug.apk
+
+  ios:
+    name: iOS simulator build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: Application/iOS
+        run: xcodegen generate
+      - name: Build iOS simulator app
+        working-directory: Application/iOS
+        run: |
+          xcodebuild \
+            -project JobPulse.xcodeproj \
+            -scheme JobPulse \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
