@@ -58,3 +58,8 @@ Both native apps use the exact JobPulse palette and typography hierarchy:
 | **Vibration / Haptics** | Channel vibration toggle respecting system Do Not Disturb | Native iOS notification sound/haptics respecting Silent & Focus modes |
 | **Background Refresh** | `WorkManager` periodic sync (minimum 15-minute OS interval) | `BGAppRefreshTask` (`com.jobpulse.alerts.refresh`) |
 | **System Settings Shortcuts** | Direct deep link to App Notification & Sound Settings | Direct deep link to `UIApplication.openSettingsURLString` / Notification Settings |
+
+
+## Persistent mobile authentication
+
+After the administrator completes password and email OTP verification, JobPulse issues a signed, HttpOnly session cookie with a fixed 365-day lifetime. The Worker enforces the expiry in both the signed claims and AUTH_KV; Android stores the cookie with EncryptedSharedPreferences and iOS stores it in Keychain. Both apps check the existing session on startup and reuse it without prompting for login while it remains valid. Manual logout, server-side revocation, expiry, or clearing/reinstalling app data requires signing in again. Sessions do not silently renew beyond the one-year limit.
