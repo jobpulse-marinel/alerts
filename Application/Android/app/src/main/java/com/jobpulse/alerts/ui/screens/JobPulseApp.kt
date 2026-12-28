@@ -135,6 +135,18 @@ fun JobPulseApp(
     var currentTab by remember { mutableStateOf(AppTab.FEED) }
     var selectedJob by remember { mutableStateOf<Job?>(null) }
     var showNotifsSheet by remember { mutableStateOf(false) }
+    var showFirstRunNotificationPrompt by remember { mutableStateOf(false) }
+    var notificationPromptResolved by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.authStatus, state.notificationPermissionGranted) {
+        if (state.authStatus == AuthStatus.SIGNED_IN && !state.notificationPermissionGranted && !notificationPromptResolved) {
+            val promptPrefs = context.getSharedPreferences("jobpulse_permissions", android.content.Context.MODE_PRIVATE)
+            if (!promptPrefs.getBoolean("notification_prompt_seen", false)) {
+                showFirstRunNotificationPrompt = true
+            }
+            notificationPromptResolved = true
+        }
+    }
 
     LaunchedEffect(state.pendingNotificationJobId, state.jobs) {
         val targetId = state.pendingNotificationJobId ?: return@LaunchedEffect
@@ -174,6 +186,33 @@ fun JobPulseApp(
     var showAlertDialog by remember { mutableStateOf(false) }
     var savedFilter by remember { mutableStateOf("all") }
     var externalQuery by remember { mutableStateOf("remote") }
+
+    if (showFirstRunNotificationPrompt) {
+        AlertDialog(
+            onDismissRequest = {
+                showFirstRunNotificationPrompt = false
+                context.getSharedPreferences("jobpulse_permissions", android.content.Context.MODE_PRIVATE)
+                    .edit().putBoolean("notification_prompt_seen", true).apply()
+            },
+            title = { Text("Enable JobPulse alerts?") },
+            text = { Text("Allow notifications to see matching jobs as they arrive. You can control alert sounds, vibration, and quiet delivery later in Settings.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showFirstRunNotificationPrompt = false
+                    context.getSharedPreferences("jobpulse_permissions", android.content.Context.MODE_PRIVATE)
+                        .edit().putBoolean("notification_prompt_seen", true).apply()
+                    onRequestNotificationPermission()
+                }) { Text("Enable alerts") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showFirstRunNotificationPrompt = false
+                    context.getSharedPreferences("jobpulse_permissions", android.content.Context.MODE_PRIVATE)
+                        .edit().putBoolean("notification_prompt_seen", true).apply()
+                }) { Text("Not now") }
+            },
+        )
+    }
 
     fun shareText(subject: String, text: String) {
         val intent = Intent(Intent.ACTION_SEND).apply {
