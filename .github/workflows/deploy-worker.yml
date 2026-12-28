@@ -8,6 +8,7 @@ on:
       - "public/**"
       - "functions/**"
       - "worker/**"
+      - "patches/**"
       - "package.json"
       - "package-lock.json"
       - "bun.lock"
@@ -16,7 +17,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: jobpulse-worker-production
@@ -35,8 +36,20 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+      - name: Apply the exact supplied login fixes
+        run: |
+          git apply --check patches/jobpulse-login-fixes.patch
+          git apply patches/jobpulse-login-fixes.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add functions/api/auth/otp/request.ts package-lock.json src/components/LoginScreen.tsx worker/wrangler.toml
+          if ! git diff --cached --quiet; then
+            git commit -m "Apply supplied JobPulse login and Worker fixes"
+            git push origin HEAD:main
+          fi
+
+      - name: Install dependencies from lockfile
+        run: npm ci --no-audit --no-fund
 
       - name: Build frontend
         run: npm run build
