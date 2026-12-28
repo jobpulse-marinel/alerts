@@ -19,6 +19,11 @@ import com.jobpulse.alerts.ui.screens.JobPulseApp
 import com.jobpulse.alerts.ui.theme.JobPulseTheme
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_NOTIFICATION_JOB_ID = "jobpulse.notification.job_id"
+        const val EXTRA_NOTIFICATION_ID = "jobpulse.notification.id"
+    }
+
     private val viewModel: JobPulseViewModel by viewModels()
 
     private val requestNotificationsLauncher = registerForActivityResult(
@@ -30,6 +35,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleNotificationIntent(intent)
         setContent {
             JobPulseTheme {
                 // Keep every native screen inside the phone's safe drawing area.
@@ -47,6 +53,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: android.content.Intent?) {
+        val jobId = intent?.getStringExtra(EXTRA_NOTIFICATION_JOB_ID) ?: return
+        viewModel.openNotificationJob(jobId, intent.getStringExtra(EXTRA_NOTIFICATION_ID))
+        intent.removeExtra(EXTRA_NOTIFICATION_JOB_ID)
+        intent.removeExtra(EXTRA_NOTIFICATION_ID)
     }
 
     override fun onResume() {
