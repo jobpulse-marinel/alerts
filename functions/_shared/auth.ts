@@ -6,50 +6,54 @@ export interface KVNamespaceLike {
   delete(key: string): Promise<void>;
 }
 
+export interface SecretsStoreSecretLike { get(): Promise<string>; }
+type SecretValue = string | SecretsStoreSecretLike | undefined;
+
 export type AuthEnv = {
-  ADMIN_EMAIL?: string;
-  ADMIN_PASSWORD?: string;
-  ADMIN1_EMAIL?: string;
-  ADMIN1_PASSWORD?: string;
-  ADMIN1_NAME?: string;
-  ADMIN2_EMAIL?: string;
-  ADMIN2_PASSWORD?: string;
-  ADMIN2_NAME?: string;
-  ADMIN3_EMAIL?: string;
-  ADMIN3_PASSWORD?: string;
-  ADMIN3_NAME?: string;
-  ADMIN4_EMAIL?: string;
-  ADMIN4_PASSWORD?: string;
-  ADMIN4_NAME?: string;
-  ADMIN5_EMAIL?: string;
-  ADMIN5_PASSWORD?: string;
-  ADMIN5_NAME?: string;
-  ADMIN6_EMAIL?: string;
-  ADMIN6_PASSWORD?: string;
-  ADMIN6_NAME?: string;
-  ADMIN7_EMAIL?: string;
-  ADMIN7_PASSWORD?: string;
-  ADMIN7_NAME?: string;
-  ADMIN8_EMAIL?: string;
-  ADMIN8_PASSWORD?: string;
-  ADMIN8_NAME?: string;
-  ADMIN9_EMAIL?: string;
-  ADMIN9_PASSWORD?: string;
-  ADMIN9_NAME?: string;
-  ADMIN10_EMAIL?: string;
-  ADMIN10_PASSWORD?: string;
-  ADMIN10_NAME?: string;
-  SESSION_SECRET?: string;
-  TURNSTILE_SECRET_KEY?: string;
-  SMTP_SERVER?: string;
-  SMTP_USERNAME?: string;
-  SMTP_PASSWORD?: string;
-  SMTP_PORT?: string;
-  ALERT_FROM_EMAIL?: string;
-  ALERT_TO_EMAIL?: string;
+  ADMIN_EMAIL?: SecretValue;
+  ADMIN_PASSWORD?: SecretValue;
+  ADMIN1_EMAIL?: SecretValue;
+  ADMIN1_PASSWORD?: SecretValue;
+  ADMIN1_NAME?: SecretValue;
+  ADMIN2_EMAIL?: SecretValue;
+  ADMIN2_PASSWORD?: SecretValue;
+  ADMIN2_NAME?: SecretValue;
+  ADMIN3_EMAIL?: SecretValue;
+  ADMIN3_PASSWORD?: SecretValue;
+  ADMIN3_NAME?: SecretValue;
+  ADMIN4_EMAIL?: SecretValue;
+  ADMIN4_PASSWORD?: SecretValue;
+  ADMIN4_NAME?: SecretValue;
+  ADMIN5_EMAIL?: SecretValue;
+  ADMIN5_PASSWORD?: SecretValue;
+  ADMIN5_NAME?: SecretValue;
+  ADMIN6_EMAIL?: SecretValue;
+  ADMIN6_PASSWORD?: SecretValue;
+  ADMIN6_NAME?: SecretValue;
+  ADMIN7_EMAIL?: SecretValue;
+  ADMIN7_PASSWORD?: SecretValue;
+  ADMIN7_NAME?: SecretValue;
+  ADMIN8_EMAIL?: SecretValue;
+  ADMIN8_PASSWORD?: SecretValue;
+  ADMIN8_NAME?: SecretValue;
+  ADMIN9_EMAIL?: SecretValue;
+  ADMIN9_PASSWORD?: SecretValue;
+  ADMIN9_NAME?: SecretValue;
+  ADMIN10_EMAIL?: SecretValue;
+  ADMIN10_PASSWORD?: SecretValue;
+  ADMIN10_NAME?: SecretValue;
+  SESSION_SECRET?: SecretValue;
+  TURNSTILE_SECRET_KEY?: SecretValue;
+  SMTP_SERVER?: SecretValue;
+  SMTP_USERNAME?: SecretValue;
+  SMTP_PASSWORD?: SecretValue;
+  SMTP_PORT?: SecretValue;
+  ALERT_FROM_EMAIL?: SecretValue;
+  ALERT_TO_EMAIL?: SecretValue;
   AUTH_KV?: KVNamespaceLike;
   JOBS_CACHE_KV?: KVNamespaceLike;
   __SMTP_TRANSPORT?: SmtpTransport;
+
 };
 
 export type PagesFunction<Env> = (context: {
@@ -76,7 +80,10 @@ export function jsonResponse(data: unknown, status = 200, headers: HeadersInit =
   });
 }
 
-export type ConfiguredAuthEnv = AuthEnv & {
+type SecretFieldNames = "ADMIN_EMAIL" | "ADMIN_PASSWORD" | "SESSION_SECRET" | "TURNSTILE_SECRET_KEY" | "SMTP_SERVER" | "SMTP_USERNAME" | "SMTP_PASSWORD" | "SMTP_PORT" | "ALERT_FROM_EMAIL" | "ALERT_TO_EMAIL" | `ADMIN${1|2|3|4|5|6|7|8|9|10}_EMAIL` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_PASSWORD` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_NAME`;
+export type ResolvedAuthEnv = Omit<AuthEnv, SecretFieldNames> & { [K in SecretFieldNames]?: string };
+
+export type ConfiguredAuthEnv = ResolvedAuthEnv & {
   SESSION_SECRET: string;
   TURNSTILE_SECRET_KEY: string;
   AUTH_KV: KVNamespaceLike;
@@ -84,7 +91,7 @@ export type ConfiguredAuthEnv = AuthEnv & {
 
 export type AdminAccount = { email: string; password: string; name: string };
 
-export function getAdminAccounts(env: AuthEnv): AdminAccount[] {
+export function getAdminAccounts(env: ResolvedAuthEnv): AdminAccount[] {
   const accounts: AdminAccount[] = [];
   for (let index = 1; index <= 10; index += 1) {
     const email = env[`ADMIN${index}_EMAIL` as keyof AuthEnv];
@@ -95,17 +102,20 @@ export function getAdminAccounts(env: AuthEnv): AdminAccount[] {
     }
   }
   // Backward compatibility while migrating the original single-admin deployment.
-  if (accounts.length === 0 && env.ADMIN_EMAIL?.trim() && env.ADMIN_PASSWORD) {
-    accounts.push({ email: env.ADMIN_EMAIL.trim(), password: env.ADMIN_PASSWORD, name: "Administrator" });
+  const legacyEmail = typeof env.ADMIN_EMAIL === "string" ? env.ADMIN_EMAIL.trim() : "";
+  const legacyPassword = typeof env.ADMIN_PASSWORD === "string" ? env.ADMIN_PASSWORD : "";
+  if (accounts.length === 0 && legacyEmail && legacyPassword) {
+    accounts.push({ email: legacyEmail, password: legacyPassword, name: "Administrator" });
   }
   return accounts;
 }
 
-export function hasAuthConfig(env: AuthEnv): env is ConfiguredAuthEnv {
+export function hasAuthConfig(env: ResolvedAuthEnv): env is ConfiguredAuthEnv {
   return Boolean(
     getAdminAccounts(env).length > 0
-    && env.SESSION_SECRET
+    && typeof env.SESSION_SECRET === "string"
     && env.SESSION_SECRET.length >= 32
+    && typeof env.TURNSTILE_SECRET_KEY === "string"
     && env.TURNSTILE_SECRET_KEY
     && env.AUTH_KV,
   );
@@ -253,4 +263,25 @@ export function constantTimeEqual(left: string, right: string) {
   const length = Math.max(a.length, b.length);
   for (let i = 0; i < length; i++) difference |= (a[i] ?? 0) ^ (b[i] ?? 0);
   return difference === 0;
+}
+
+
+/** Resolve Cloudflare Secrets Store bindings once per request. Values remain server-side. */
+export async function resolveAuthEnv(env: AuthEnv): Promise<ResolvedAuthEnv> {
+  const keys = [
+    "ADMIN_EMAIL", "ADMIN_PASSWORD",
+    ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_EMAIL`),
+    ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_PASSWORD`),
+    ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_NAME`),
+    "SESSION_SECRET", "TURNSTILE_SECRET_KEY", "SMTP_SERVER", "SMTP_USERNAME",
+    "SMTP_PASSWORD", "SMTP_PORT", "ALERT_FROM_EMAIL", "ALERT_TO_EMAIL",
+  ] as const;
+  const resolved: Record<string, unknown> = { ...env };
+  await Promise.all(keys.map(async (key) => {
+    const value = (env as unknown as Record<string, unknown>)[key];
+    if (value && typeof value === "object" && "get" in value && typeof value.get === "function") {
+      resolved[key] = await (value as SecretsStoreSecretLike).get();
+    }
+  }));
+  return resolved as ResolvedAuthEnv;
 }

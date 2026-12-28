@@ -1,4 +1,4 @@
-import { hasValidSession, jsonResponse, type AuthEnv, type PagesFunction } from "../../_shared/auth";
+import { hasValidSession, jsonResponse, resolveAuthEnv, type AuthEnv, type PagesFunction } from "../../_shared/auth";
 import { renderAlertEmail, type EmailAlertContext, type EmailJob } from "../../_shared/emailTemplate";
 import { hasSmtpConfig, resolveFromMailbox } from "../../_shared/smtp";
 
@@ -17,7 +17,8 @@ function isValidJob(value: unknown): value is EmailJob {
 }
 
 export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
-  if (!env.SESSION_SECRET || !env.AUTH_KV || !await hasValidSession(request, env.SESSION_SECRET, env.AUTH_KV)) {
+  const authEnv = await resolveAuthEnv(env);
+  if (!authEnv.SESSION_SECRET || !authEnv.AUTH_KV || !await hasValidSession(request, authEnv.SESSION_SECRET, authEnv.AUTH_KV)) {
     return jsonResponse({ error: "Authentication required" }, 401);
   }
   if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
@@ -47,11 +48,11 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   const dashboardUrl = typeof body?.dashboardUrl === "string" ? body.dashboardUrl : null;
 
   const rendered = renderAlertEmail({ jobs, alert, dashboardUrl });
-  const emailConfigured = hasSmtpConfig(env);
+  const emailConfigured = hasSmtpConfig(authEnv);
 
   return jsonResponse({
     ...rendered,
     emailConfigured,
-    defaultRecipientConfigured: Boolean(env.ALERT_TO_EMAIL?.trim() || env.ADMIN_EMAIL?.trim() || resolveFromMailbox(env)),
+    defaultRecipientConfigured: Boolean(authEnv.ALERT_TO_EMAIL?.trim() || authEnv.ADMIN_EMAIL?.trim() || resolveFromMailbox(authEnv)),
   });
 };

@@ -1,4 +1,4 @@
-import { hasValidSession, isSameOrigin, jsonResponse, type AuthEnv, type PagesFunction } from "../../_shared/auth";
+import { hasValidSession, isSameOrigin, jsonResponse, resolveAuthEnv, type AuthEnv, type PagesFunction } from "../../_shared/auth";
 import { renderTestEmail } from "../../_shared/emailTemplate";
 import { clientIp, sha256Hex } from "../../_shared/otp";
 import { hasSmtpConfig, isValidEmailAddress, resolveFromMailbox, sendSmtpEmail } from "../../_shared/smtp";
@@ -8,10 +8,11 @@ const TEST_RATE_WINDOW_SECONDS = 15 * 60;
 const TEST_MAX_PER_WINDOW = 5;
 
 export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
+  const authEnv = await resolveAuthEnv(env);
   if (!isSameOrigin(request)) {
     return jsonResponse({ error: "Request not allowed" }, 403);
   }
-  if (!env.SESSION_SECRET || !env.AUTH_KV || !await hasValidSession(request, env.SESSION_SECRET, env.AUTH_KV)) {
+  if (!authEnv.SESSION_SECRET || !authEnv.AUTH_KV || !await hasValidSession(request, authEnv.SESSION_SECRET, authEnv.AUTH_KV)) {
     return jsonResponse({ error: "Authentication required" }, 401);
   }
   if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
@@ -30,31 +31,31 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     return jsonResponse({ error: "Invalid JSON payload" }, 400);
   }
 
-  if (!hasSmtpConfig(env)) {
+  if (!hasSmtpConfig(authEnv)) {
     return jsonResponse({ error: "Email delivery isn't configured yet.", emailConfigured: false }, 503);
   }
 
   const requestedTo = typeof body?.to === "string" ? body.to.trim() : "";
-  const defaultFrom = resolveFromMailbox(env)?.address ?? "";
-  const recipient = requestedTo || env.ALERT_TO_EMAIL?.trim() || env.ADMIN_EMAIL?.trim() || defaultFrom;
+  const defaultFrom = resolveFromMailbox(authEnv)?.address ?? "";
+  const recipient = requestedTo || authEnv.ALERT_TO_EMAIL?.trim() || authEnv.ADMIN_EMAIL?.trim() || defaultFrom;
   if (!isValidEmailAddress(recipient)) {
     return jsonResponse({ error: "Provide a valid recipient email address." }, 400);
   }
 
   const rateKey = `email:test:rate:${await sha256Hex(clientIp(request))}`;
   try {
-    const count = Number((await env.AUTH_KV.get(rateKey)) ?? "0") || 0;
+    const count = Number((await authEnv.AUTH_KV.get(rateKey)) ?? "0") || 0;
     if (count >= TEST_MAX_PER_WINDOW) {
       return jsonResponse({ error: "Too many test emails sent. Please wait and try again." }, 429);
     }
-    await env.AUTH_KV.put(rateKey, String(count + 1), { expirationTtl: TEST_RATE_WINDOW_SECONDS });
+    await authEnv.AUTH_KV.put(rateKey, String(count + 1), { expirationTtl: TEST_RATE_WINDOW_SECONDS });
   } catch {
     // Non-fatal if KV rate write fails transiently
   }
 
   const dashboardUrl = typeof body?.dashboardUrl === "string" ? body.dashboardUrl : new URL(request.url).origin;
   const rendered = renderTestEmail({ recipient, dashboardUrl });
-  const result = await sendSmtpEmail(env, {
+  const result = await sendSmtpEmail(authEnv, {
     to: recipient,
     subject: rendered.subject,
     html: rendered.html,

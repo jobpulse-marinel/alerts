@@ -2,12 +2,14 @@ import {
   getSessionInfo,
   hasAuthConfig,
   jsonResponse,
+  resolveAuthEnv,
   type AuthEnv,
   type PagesFunction,
 } from "../../_shared/auth";
 
 export const onRequestGet: PagesFunction<AuthEnv> = async ({ request, env }) => {
-  if (!hasAuthConfig(env)) {
+  const authEnv = await resolveAuthEnv(env);
+  if (!hasAuthConfig(authEnv)) {
     return jsonResponse(
       {
         authenticated: false,
@@ -19,12 +21,12 @@ export const onRequestGet: PagesFunction<AuthEnv> = async ({ request, env }) => 
     );
   }
   try {
-    const session = await getSessionInfo(request, env.SESSION_SECRET, env.AUTH_KV);
+    const session = await getSessionInfo(request, authEnv.SESSION_SECRET, authEnv.AUTH_KV);
     if (!session) return jsonResponse({ authenticated: false, authConfigured: true });
     return jsonResponse({
       authenticated: true,
       authConfigured: true,
-      email: session.email || env.ADMIN_EMAIL?.trim() || "",
+      email: session.email || authEnv.ADMIN_EMAIL?.trim() || "",
       sessionExpiresAt: session.expiresAt,
     });
   } catch {

@@ -1,4 +1,4 @@
-import { constantTimeEqual, getAdminAccounts, hasValidSession, isSameOrigin, jsonResponse, type AuthEnv, type PagesFunction } from "../../../_shared/auth";
+import { constantTimeEqual, getAdminAccounts, hasValidSession, isSameOrigin, jsonResponse, resolveAuthEnv, type AuthEnv, type PagesFunction } from "../../../_shared/auth";
 import { renderOtpEmail } from "../../../_shared/emailTemplate";
 import {
   clientIp,
@@ -17,6 +17,7 @@ import { hasSmtpConfig, isValidEmailAddress, sendSmtpEmail } from "../../../_sha
 const MAX_BODY_BYTES = 8 * 1024;
 
 export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
+  const authEnv = await resolveAuthEnv(env);
   if (!isSameOrigin(request)) {
     return jsonResponse({ error: "Request not allowed" }, 403);
   }
@@ -42,39 +43,39 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     return jsonResponse({ error: "Provide a valid email address." }, 400);
   }
 
-  if (!env.AUTH_KV || !env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
+  if (!authEnv.AUTH_KV || !authEnv.SESSION_SECRET || authEnv.SESSION_SECRET.length < 32) {
     return jsonResponse({ error: "Verification codes aren't ready yet.", code: "auth_not_configured" }, 503);
   }
 
   if (purpose === "verify") {
-    if (!await hasValidSession(request, env.SESSION_SECRET, env.AUTH_KV)) {
+    if (!await hasValidSession(request, authEnv.SESSION_SECRET, authEnv.AUTH_KV)) {
       return jsonResponse({ error: "Authentication required" }, 401);
     }
-  } else if (getAdminAccounts(env).length === 0) {
+  } else if (getAdminAccounts(authEnv).length === 0) {
     return jsonResponse({ error: "Sign-in isn't ready yet.", code: "auth_not_configured" }, 503);
   }
 
-  if (!hasSmtpConfig(env)) {
+  if (!hasSmtpConfig(authEnv)) {
     return jsonResponse({ error: "Email delivery isn't configured yet.", code: "smtp_not_configured" }, 503);
   }
 
   const ip = clientIp(request);
   try {
-    if (await isOtpRateLimited(env.AUTH_KV, purpose, normalizedEmail, ip)) {
+    if (await isOtpRateLimited(authEnv.AUTH_KV, purpose, normalizedEmail, ip)) {
       return jsonResponse({ error: "Too many code requests. Please wait and try again." }, 429);
     }
-    await recordOtpRequest(env.AUTH_KV, purpose, normalizedEmail, ip);
+    await recordOtpRequest(authEnv.AUTH_KV, purpose, normalizedEmail, ip);
   } catch {
     return jsonResponse({ error: "Verification codes are temporarily unavailable.", code: "auth_unavailable" }, 503);
   }
 
   // Prevent account enumeration and open email relaying on unauthenticated login requests
-  if (purpose === "login" && !getAdminAccounts(env).some((account) => constantTimeEqual(normalizedEmail, account.email.toLowerCase()))) {
+  if (purpose === "login" && !getAdminAccounts(authEnv).some((account) => constantTimeEqual(normalizedEmail, account.email.toLowerCase()))) {
     return jsonResponse({ ok: true, sent: true, expiresInSeconds: OTP_TTL_SECONDS });
   }
 
   const code = generateOtpCode();
-  const hash = await hmacOtpCode(env.SESSION_SECRET, purpose, normalizedEmail, code);
+  const hash = await hmacOtpCode(authEnv.SESSION_SECRET, purpose, normalizedEmail, code);
   const record: OtpRecord = {
     hash,
     attempts: 0,
@@ -84,7 +85,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
 
   try {
     const key = await otpChallengeKey(purpose, normalizedEmail);
-    await env.AUTH_KV.put(key, JSON.stringify(record), { expirationTtl: OTP_TTL_SECONDS });
+    await authEnv.AUTH_KV.put(key, JSON.stringify(record), { expirationTtl: OTP_TTL_SECONDS });
   } catch {
     return jsonResponse({ error: "Verification codes are temporarily unavailable.", code: "auth_unavailable" }, 503);
   }
@@ -97,7 +98,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     dashboardUrl,
   });
 
-  const result = await sendSmtpEmail(env, {
+  const result = await sendSmtpEmail(authEnv, {
     to: normalizedEmail,
     subject: rendered.subject,
     html: rendered.html,
@@ -107,7 +108,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   if (!result.ok) {
     try {
       const key = await otpChallengeKey(purpose, normalizedEmail);
-      await env.AUTH_KV.delete(key);
+      await authEnv.AUTH_KV.delete(key);
     } catch {
       // Ignore cleanup error
     }

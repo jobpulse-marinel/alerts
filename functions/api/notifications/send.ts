@@ -1,4 +1,4 @@
-import { hasValidSession, isSameOrigin, jsonResponse, type AuthEnv, type PagesFunction } from "../../_shared/auth";
+import { hasValidSession, isSameOrigin, jsonResponse, resolveAuthEnv, type AuthEnv, type PagesFunction } from "../../_shared/auth";
 import { renderAlertEmail, type EmailAlertContext, type EmailJob } from "../../_shared/emailTemplate";
 import { hasSmtpConfig, isValidEmailAddress, resolveFromMailbox, sendSmtpEmail } from "../../_shared/smtp";
 
@@ -24,10 +24,11 @@ async function sha256Short(input: string): Promise<string> {
 }
 
 export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
+  const authEnv = await resolveAuthEnv(env);
   if (!isSameOrigin(request)) {
     return jsonResponse({ error: "Request not allowed" }, 403);
   }
-  if (!env.SESSION_SECRET || !env.AUTH_KV || !await hasValidSession(request, env.SESSION_SECRET, env.AUTH_KV)) {
+  if (!authEnv.SESSION_SECRET || !authEnv.AUTH_KV || !await hasValidSession(request, authEnv.SESSION_SECRET, authEnv.AUTH_KV)) {
     return jsonResponse({ error: "Authentication required" }, 401);
   }
   if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
@@ -65,7 +66,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   const force = body?.force === true;
   const dashboardUrl = typeof body?.dashboardUrl === "string" ? body.dashboardUrl : null;
 
-  if (!hasSmtpConfig(env)) {
+  if (!hasSmtpConfig(authEnv)) {
     return jsonResponse(
       {
         error: "Email delivery isn't configured yet.",
@@ -76,13 +77,13 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   }
 
   const requestedTo = typeof body?.to === "string" ? body.to.trim() : "";
-  const defaultFrom = resolveFromMailbox(env)?.address ?? "";
-  const recipient = requestedTo || env.ALERT_TO_EMAIL?.trim() || env.ADMIN_EMAIL?.trim() || defaultFrom;
+  const defaultFrom = resolveFromMailbox(authEnv)?.address ?? "";
+  const recipient = requestedTo || authEnv.ALERT_TO_EMAIL?.trim() || authEnv.ADMIN_EMAIL?.trim() || defaultFrom;
   if (!recipient || !isValidEmailAddress(recipient)) {
     return jsonResponse({ error: "Provide a valid recipient email address." }, 400);
   }
 
-  const kv = env.JOBS_CACHE_KV ?? env.AUTH_KV;
+  const kv = authEnv.JOBS_CACHE_KV ?? authEnv.AUTH_KV;
   const deliveryMode = alert?.deliveryMode === "digest" ? "digest" : "per_posting";
 
   // Deduplicate already-emailed postings per alert unless explicitly forced
@@ -124,7 +125,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       dashboardUrl,
     });
 
-    const result = await sendSmtpEmail(env, {
+    const result = await sendSmtpEmail(authEnv, {
       to: recipient,
       subject: rendered.subject,
       html: rendered.html,
