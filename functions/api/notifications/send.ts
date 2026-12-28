@@ -66,7 +66,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   const force = body?.force === true;
   const dashboardUrl = typeof body?.dashboardUrl === "string" ? body.dashboardUrl : null;
 
-  if (!hasSmtpConfig(env)) {
+  if (!hasSmtpConfig(authEnv)) {
     return jsonResponse(
       {
         error: "Email delivery isn't configured yet.",
@@ -77,7 +77,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   }
 
   const requestedTo = typeof body?.to === "string" ? body.to.trim() : "";
-  const defaultFrom = resolveFromMailbox(env)?.address ?? "";
+  const defaultFrom = resolveFromMailbox(authEnv)?.address ?? "";
   const recipient = requestedTo || authEnv.ALERT_TO_EMAIL?.trim() || authEnv.ADMIN_EMAIL?.trim() || defaultFrom;
   if (!recipient || !isValidEmailAddress(recipient)) {
     return jsonResponse({ error: "Provide a valid recipient email address." }, 400);
