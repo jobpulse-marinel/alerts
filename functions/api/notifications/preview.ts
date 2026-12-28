@@ -48,7 +48,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   const dashboardUrl = typeof body?.dashboardUrl === "string" ? body.dashboardUrl : null;
 
   const rendered = renderAlertEmail({ jobs, alert, dashboardUrl });
-  const emailConfigured = hasSmtpConfig(env);
+  const emailConfigured = hasSmtpConfig(authEnv);
 
   return jsonResponse({
     ...rendered,
