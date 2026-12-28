@@ -7,7 +7,7 @@ Native **Kotlin + Jetpack Compose + Material 3** Android app connected to the ex
 
 ## Features
 
-- **Same backend & authentication** — Verifies `__Host-jobpulse_session` against `GET /api/auth/session`, signs in through a scoped same-origin WebView supporting Cloudflare Turnstile (`POST /api/auth/login`), and signs out cleanly via `POST /api/auth/logout`.
+- **Same backend & authentication** — Verifies `__Host-jobpulse_session` against `GET /api/auth/session`, signs in through a scoped same-origin WebView using password verification and email OTP (`POST /api/auth/login`), and signs out cleanly via `POST /api/auth/logout`.
 - **Encrypted session storage** — Stores the session cookie in **Android Keystore (`EncryptedSharedPreferences`)**, with unencrypted backup disabled (`android:allowBackup="false"`).
 - **Live remote job feed** — Fetches `GET /api/jobs` across the 8 remote-only sources with pull-to-refresh, search, category & job-type filters, Newest/Salary sort, saved bookmarks (All / To apply / Applied + Share export), applied tracking, and HTTPS host-validated Apply links.
 - **Per-posting & digest alerts** — Create, edit, pause, resume, and delete full alert rules (keyword, category, source, job type, min salary, frequency, delivery mode, email toggle), tap quick presets, preview HTML email alerts via `POST /api/notifications/preview`, and send via `POST /api/notifications/send`.
