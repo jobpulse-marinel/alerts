@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         handleNotificationIntent(intent)
     }
 
+    // Notification taps carry both the target job and notification IDs for in-app routing.
     private fun handleNotificationIntent(intent: android.content.Intent?) {
         val jobId = intent?.getStringExtra(EXTRA_NOTIFICATION_JOB_ID) ?: return
         viewModel.openNotificationJob(jobId, intent.getStringExtra(EXTRA_NOTIFICATION_ID))
