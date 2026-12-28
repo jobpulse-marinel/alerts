@@ -8,7 +8,6 @@ on:
       - "public/**"
       - "functions/**"
       - "worker/**"
-      - "patches/**"
       - "package.json"
       - "package-lock.json"
       - "bun.lock"
@@ -17,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: jobpulse-worker-production
@@ -35,29 +34,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
-      - name: Apply supplied fixes safely (idempotent)
-        run: |
-          PATCH=patches/jobpulse-login-fixes.patch
-          if ! grep -q "Sign in with your password to get a code." functions/api/auth/otp/request.ts; then
-            git apply --include="functions/api/auth/otp/request.ts" "$PATCH"
-          fi
-          if ! node -e "const p=require('./package-lock.json').packages['']; process.exit(p.dependencies?.express && p.dependencies?.['@types/express'] && p.dependencies?.tsx && p.devDependencies?.wrangler ? 0 : 1)"; then
-            git apply --include="package-lock.json" "$PATCH"
-          fi
-          if ! grep -q "Start over or get a new code" src/components/LoginScreen.tsx; then
-            git apply --include="src/components/LoginScreen.tsx" "$PATCH"
-          fi
-          if ! grep -q 'ALERT_FROM_EMAIL = ' worker/wrangler.toml; then
-            git apply --include="worker/wrangler.toml" "$PATCH"
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add functions/api/auth/otp/request.ts package-lock.json src/components/LoginScreen.tsx worker/wrangler.toml
-          if ! git diff --cached --quiet; then
-            git commit -m "Apply supplied JobPulse login and Worker fixes"
-            git push origin HEAD:main
-          fi
 
       - name: Install dependencies from lockfile
         run: npm ci --no-audit --no-fund
