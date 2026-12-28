@@ -120,8 +120,8 @@ private fun openInDefaultBrowser(context: android.content.Context, url: String) 
     val intent = Intent(Intent.ACTION_VIEW, uri)
         .addCategory(Intent.CATEGORY_BROWSABLE)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val defaultBrowser = context.packageManager.defaultBrowserPackageName
-    if (!defaultBrowser.isNullOrBlank()) intent.setPackage(defaultBrowser)
+    // ACTION_VIEW + BROWSABLE delegates to Android's selected default browser.
+    // If no browser can handle the URL, offer the system app chooser.
     try {
         context.startActivity(intent)
     } catch (_: android.content.ActivityNotFoundException) {
