@@ -56,6 +56,3 @@ secret_name = "AWS_SES_SMTP_USERNAME"
 binding = "SMTP_PASSWORD"
 store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
 secret_name = "AWS_SES_SMTP_PASSPWORD"
-
-[vars]
-ALERT_FROM_EMAIL = "JobPulse <noreply@operavaglobal.com>"
