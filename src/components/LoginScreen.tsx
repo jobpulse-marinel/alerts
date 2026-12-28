@@ -1,6 +1,23 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertIcon, BrandMark, EyeIcon, EyeOffIcon, RefreshIcon } from "./Icons";
 import { Button, LoadingState } from "./ui";
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (container: HTMLElement, options: {
+        sitekey: string;
+        action: string;
+        callback: (token: string) => void;
+        "expired-callback": () => void;
+        "error-callback": () => void;
+      }) => string;
+      reset: (widgetId?: string) => void;
+    };
+  }
+}
+
+const TURNSTILE_SITE_KEY = "0x4AAAAAAG2MZ2lo10nKXmnQ";
 
 export interface LoginScreenProps {
   authStatus: "checking" | "signed-out" | "error";
@@ -23,6 +40,48 @@ export function LoginScreen({
   const [busy, setBusy] = useState(false);
   const [otpRequired, setOtpRequired] = useState(false);
   const [otpCode, setOtpCode] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileContainerRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (authStatus !== "signed-out") return;
+    let disposed = false;
+    const renderWidget = () => {
+      if (disposed || !window.turnstile || !turnstileContainerRef.current || turnstileWidgetIdRef.current) return;
+      turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: "login",
+        callback: (token) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+        "error-callback": () => setTurnstileToken(""),
+      });
+    };
+
+    let script = document.querySelector<HTMLScriptElement>("script[data-jobpulse-turnstile]");
+    if (!script) {
+      script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.dataset.jobpulseTurnstile = "true";
+      document.head.appendChild(script);
+    }
+    script.addEventListener("load", renderWidget);
+    renderWidget();
+
+    return () => {
+      disposed = true;
+      script?.removeEventListener("load", renderWidget);
+    };
+  }, [authStatus]);
+
+  function resetTurnstile() {
+    setTurnstileToken("");
+    if (turnstileWidgetIdRef.current && window.turnstile) {
+      window.turnstile.reset(turnstileWidgetIdRef.current);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,8 +121,11 @@ export function LoginScreen({
         body: JSON.stringify({
           email: trimmedEmail,
           password,
+          turnstileToken,
         }),
       });
+
+      resetTurnstile();
 
       let result: { authenticated?: boolean; otpRequired?: boolean; email?: string; sessionExpiresAt?: number; code?: string; error?: string } | null = null;
       const contentType = response.headers.get("content-type") ?? "";
@@ -119,7 +181,7 @@ export function LoginScreen({
     }
   }
 
-  const canSubmit = !busy && Boolean(email.trim()) && (otpRequired ? /^\d{6}$/.test(otpCode) : Boolean(password));
+  const canSubmit = !busy && Boolean(email.trim()) && (otpRequired ? /^\d{6}$/.test(otpCode) : Boolean(password) && Boolean(turnstileToken));
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] px-4 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+env(safe-area-inset-top))] text-[var(--ink)] sm:px-6">
@@ -280,6 +342,13 @@ export function LoginScreen({
                   </div>
                 )}
 
+
+                {!otpRequired && (
+                  <div className="space-y-1">
+                    <div ref={turnstileContainerRef} className="flex min-h-[65px] justify-center" aria-label="Security verification" />
+                    {!turnstileToken && <p className="text-center text-[11px] text-[var(--muted)]">Complete the security check to continue.</p>}
+                  </div>
+                )}
 
                 {error && (
                   <div
