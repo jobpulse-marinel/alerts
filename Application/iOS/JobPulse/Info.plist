@@ -21,7 +21,7 @@
     <key>CFBundleVersion</key>
     <string>$(CURRENT_PROJECT_VERSION)</string>
     <key>JOBPULSE_API_BASE_URL</key>
-    <string>https://alerts-dzx.pages.dev</string>
+    <string>https://jobpulse-alerts.jobpulse.workers.dev</string>
     <key>UIBackgroundModes</key>
     <array>
         <string>fetch</string>
