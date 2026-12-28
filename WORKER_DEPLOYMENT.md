@@ -22,7 +22,7 @@ After a successful Worker deployment, verify:
 
 - `GET /api/health`: `ok: true`, `authConfigured: true`, `emailConfigured: true`, `kvBound.auth: true`, `kvBound.jobsCache: true`.
 - Login page loads from the Worker Assets binding.
-- Turnstile verifies against the requested hostname.
+- Administrator sign-in uses password verification followed by a rate-limited email OTP; no CAPTCHA or third-party challenge is required.
 - Admin login sends the one-time email code through SES.
 - OTP verification creates a session in the existing AUTH_KV namespace.
 - Jobs API returns the feed and uses the existing JOBS_CACHE_KV namespace.
