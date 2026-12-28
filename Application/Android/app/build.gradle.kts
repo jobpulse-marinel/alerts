@@ -8,7 +8,7 @@ plugins {
 val jobPulseBaseUrl = (project.findProperty("JOBPULSE_BASE_URL") as String?)
     ?.trim()
     ?.ifEmpty { null }
-    ?: "https://alerts-dzx.pages.dev"
+    ?: "https://jobpulse-alerts.jobpulse.workers.dev"
 
 android {
     namespace = "com.jobpulse.alerts"
