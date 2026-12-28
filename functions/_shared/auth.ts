@@ -273,7 +273,7 @@ export async function resolveAuthEnv(env: AuthEnv): Promise<ResolvedAuthEnv> {
     ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_EMAIL`),
     ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_PASSWORD`),
     ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_NAME`),
-    "SESSION_SECRET", "SMTP_SERVER", "SMTP_USERNAME",
+    "SESSION_SECRET", "TURNSTILE_SECRET_KEY", "SMTP_SERVER", "SMTP_USERNAME",
     "SMTP_PASSWORD", "SMTP_PORT", "ALERT_FROM_EMAIL", "ALERT_TO_EMAIL",
   ] as const;
   const resolved: Record<string, unknown> = { ...env };
