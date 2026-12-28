@@ -27,6 +27,7 @@ private enum AppSection: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @StateObject private var viewModel = JobPulseViewModel()
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedSection: AppSection = .feed
     @State private var selectedJob: Job?
     @State private var pendingNotificationJobId: String?
@@ -122,6 +123,9 @@ struct ContentView: View {
         }
         .onChange(of: viewModel.jobs) { _ in openPendingNotificationJobIfAvailable() }
         .onAppear { checkFirstRunNotificationPermission() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { viewModel.refreshIfStale() }
+        }
         .onChange(of: viewModel.authStatus) { _ in checkFirstRunNotificationPermission() }
         .alert("Enable JobPulse notifications?", isPresented: $showFirstRunNotificationPrompt) {
             Button("Enable alerts") {
