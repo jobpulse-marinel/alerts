@@ -1,4 +1,4 @@
-import { constantTimeEqual, getAdminAccounts, hasValidSession, isSameOrigin, jsonResponse, resolveAuthEnv, type AuthEnv, type PagesFunction } from "../../../_shared/auth";
+import { hasValidSession, isSameOrigin, jsonResponse, resolveAuthEnv, type AuthEnv, type PagesFunction } from "../../../_shared/auth";
 import { renderOtpEmail } from "../../../_shared/emailTemplate";
 import {
   clientIp,
@@ -30,14 +30,17 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     return jsonResponse({ error: "Request payload too large" }, 413);
   }
 
-  let body: { email?: unknown; purpose?: unknown; dashboardUrl?: unknown };
+  let body: { email?: unknown; purpose?: unknown };
   try {
     body = JSON.parse(rawText);
   } catch {
     return jsonResponse({ error: "Invalid JSON payload" }, 400);
   }
 
-  const purpose: OtpPurpose = body?.purpose === "login" ? "login" : "verify";
+  const purpose = (body?.purpose === "login" ? "login" : "verify") as OtpPurpose;
+  if (purpose === "login") {
+    return jsonResponse({ error: "Sign in with your password to get a code." }, 403);
+  }
   const normalizedEmail = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!isValidEmailAddress(normalizedEmail)) {
     return jsonResponse({ error: "Provide a valid email address." }, 400);
@@ -47,12 +50,8 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     return jsonResponse({ error: "Verification codes aren't ready yet.", code: "auth_not_configured" }, 503);
   }
 
-  if (purpose === "verify") {
-    if (!await hasValidSession(request, authEnv.SESSION_SECRET, authEnv.AUTH_KV)) {
-      return jsonResponse({ error: "Authentication required" }, 401);
-    }
-  } else if (getAdminAccounts(authEnv).length === 0) {
-    return jsonResponse({ error: "Sign-in isn't ready yet.", code: "auth_not_configured" }, 503);
+  if (!await hasValidSession(request, authEnv.SESSION_SECRET, authEnv.AUTH_KV)) {
+    return jsonResponse({ error: "Authentication required" }, 401);
   }
 
   if (!hasSmtpConfig(authEnv)) {
@@ -67,11 +66,6 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     await recordOtpRequest(authEnv.AUTH_KV, purpose, normalizedEmail, ip);
   } catch {
     return jsonResponse({ error: "Verification codes are temporarily unavailable.", code: "auth_unavailable" }, 503);
-  }
-
-  // Prevent account enumeration and open email relaying on unauthenticated login requests
-  if (purpose === "login" && !getAdminAccounts(authEnv).some((account) => constantTimeEqual(normalizedEmail, account.email.toLowerCase()))) {
-    return jsonResponse({ ok: true, sent: true, expiresInSeconds: OTP_TTL_SECONDS });
   }
 
   const code = generateOtpCode();
@@ -90,7 +84,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     return jsonResponse({ error: "Verification codes are temporarily unavailable.", code: "auth_unavailable" }, 503);
   }
 
-  const dashboardUrl = typeof body?.dashboardUrl === "string" ? body.dashboardUrl : new URL(request.url).origin;
+  const dashboardUrl = new URL(request.url).origin;
   const rendered = renderOtpEmail({
     code,
     expiresMinutes: OTP_EXPIRES_MINUTES,
