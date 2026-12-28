@@ -46,6 +46,7 @@ data class UiState(
     val saved: Map<String, SavedEntry> = emptyMap(),
     val alerts: List<AlertItem> = emptyList(),
     val notifications: List<NotifItem> = emptyList(),
+    val pendingNotificationJobId: String? = null,
     val prefs: Prefs = Prefs(),
     val search: String = "",
     val selectedCategory: String = "All",
@@ -337,6 +338,15 @@ class JobPulseViewModel(app: Application) : AndroidViewModel(app) {
             val off = if (prefs.platformsOff.contains(name)) prefs.platformsOff - name else prefs.platformsOff + name
             prefs.copy(platformsOff = off)
         }
+    }
+
+    fun openNotificationJob(jobId: String, notificationId: String?) {
+        if (!notificationId.isNullOrBlank()) markNotifRead(notificationId)
+        _state.update { it.copy(pendingNotificationJobId = jobId) }
+    }
+
+    fun consumeNotificationJob() {
+        _state.update { it.copy(pendingNotificationJobId = null) }
     }
 
     fun markNotifRead(id: String) {
