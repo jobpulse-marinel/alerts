@@ -51,7 +51,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     if (!await hasValidSession(request, authEnv.SESSION_SECRET, authEnv.AUTH_KV)) {
       return jsonResponse({ error: "Authentication required" }, 401);
     }
-  } else if (getAdminAccounts(env).length === 0) {
+  } else if (getAdminAccounts(authEnv).length === 0) {
     return jsonResponse({ error: "Sign-in isn't ready yet.", code: "auth_not_configured" }, 503);
   }
 
