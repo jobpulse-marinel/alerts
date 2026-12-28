@@ -35,7 +35,7 @@ enum BackgroundSyncManager {
 
         let work = Task {
             do {
-                let response = try await JobPulseAPI.shared.fetchJobs()
+                let response = try await JobPulseAPI.shared.fetchJobs(force: true)
                 let prevSeen = store.loadSeenJobIds()
                 let newIds = prevSeen.isEmpty
                     ? Set<String>()
