@@ -22,7 +22,7 @@ export const onRequestGet: PagesFunction<AuthEnv> = async ({ env }) => {
     authReadiness,
     emailConfigured: hasSmtpConfig(authEnv),
     emailReadiness,
-    otpConfigured: Boolean(env.AUTH_KV && sessionSecretReady && hasSmtpConfig(env)),
+    otpConfigured: Boolean(env.AUTH_KV && sessionSecretReady && hasSmtpConfig(authEnv)),
     kvBound: {
       auth: Boolean(env.AUTH_KV),
       jobsCache: Boolean(env.JOBS_CACHE_KV),
