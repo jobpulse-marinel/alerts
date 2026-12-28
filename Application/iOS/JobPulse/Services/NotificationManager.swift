@@ -43,12 +43,16 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         }
     }
 
-    func sendLocalNotification(id: String, title: String, body: String, playSound: Bool, soundTone: SoundTone, volume: Double) {
+    func sendLocalNotification(id: String, title: String, body: String, playSound: Bool, soundTone: SoundTone, volume: Double, jobId: String? = nil) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         if playSound {
             content.sound = .default
+        }
+        if let jobId {
+            content.userInfo["jobId"] = jobId
+            content.userInfo["notificationId"] = id
         }
         let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)
@@ -67,7 +71,8 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
                 body: "\(item.company) · \(item.platform) — \(item.reason)",
                 playSound: prefs.soundEnabled,
                 soundTone: prefs.soundTone,
-                volume: prefs.soundVolume
+                volume: prefs.soundVolume,
+                jobId: item.jobId
             )
         }
     }
@@ -89,4 +94,24 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     ) async -> UNNotificationPresentationOptions {
         return [.banner, .sound, .badge]
     }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let info = response.notification.request.content.userInfo
+        guard let jobId = info["jobId"] as? String else { return }
+        let notificationId = info["notificationId"] as? String ?? response.notification.request.identifier
+        await MainActor.run {
+            NotificationCenter.default.post(
+                name: .jobPulseOpenJob,
+                object: nil,
+                userInfo: ["jobId": jobId, "notificationId": notificationId]
+            )
+        }
+    }
+}
+
+extension Notification.Name {
+    static let jobPulseOpenJob = Notification.Name("JobPulseOpenJob")
 }
