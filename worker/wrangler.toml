@@ -70,6 +70,6 @@ secret_name = "AWS_SES_SMTP_USERNAME"
 [[secrets_store_secrets]]
 binding = "SMTP_PASSWORD"
 store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
-secret_name = "AWS_SES_SMTP_PASSWORD"
+secret_name = "AWS_SES_SMTP_PASSPWORD"
 
 # ALERT_FROM_EMAIL falls back to the configured administrator email.
