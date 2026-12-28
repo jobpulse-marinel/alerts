@@ -112,7 +112,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       );
     }
 
-    const accounts = getAdminAccounts(env);
+    const accounts = getAdminAccounts(authEnv);
     let matchedAccount: { email: string; password: string; name: string } | null = null;
     for (const account of accounts) {
       const emailMatches = constantTimeEqual(normalizedEmail, account.email.toLowerCase());
