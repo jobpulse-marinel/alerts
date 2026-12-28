@@ -60,6 +60,8 @@ export function LoginScreen({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [otpRequired, setOtpRequired] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
 
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileStatus, setTurnstileStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -200,12 +202,12 @@ export function LoginScreen({
     if (busy) return;
 
     const trimmedEmail = email.trim();
-    if (!trimmedEmail || !password) {
+    if (!trimmedEmail || (!otpRequired && !password)) {
       setError("Enter your email and password.");
       return;
     }
 
-    if (authConfigured && !turnstileToken) {
+    if (!otpRequired && authConfigured && !turnstileToken) {
       setError("Please complete the verification and try again.");
       return;
     }
@@ -214,6 +216,23 @@ export function LoginScreen({
     setError("");
 
     try {
+      if (otpRequired) {
+        const verifyResponse = await fetch("/api/auth/otp/verify", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email: trimmedEmail, code: otpCode, purpose: "login" }),
+        });
+        const verified = await verifyResponse.json() as { authenticated?: boolean; email?: string; code?: string; error?: string };
+        if (verifyResponse.ok && verified.authenticated) {
+          setOtpCode("");
+          setPassword("");
+          onSignedIn({ email: typeof verified.email === "string" ? verified.email : trimmedEmail });
+          return;
+        }
+        setError(verified.error || "The verification code is invalid or expired.");
+        return;
+      }
       const response = await fetch("/api/auth/login", {
         method: "POST",
         credentials: "same-origin",
@@ -225,12 +244,13 @@ export function LoginScreen({
         }),
       });
 
-      let result: { authenticated?: boolean; email?: string; sessionExpiresAt?: number; code?: string; error?: string } | null = null;
+      let result: { authenticated?: boolean; otpRequired?: boolean; email?: string; sessionExpiresAt?: number; code?: string; error?: string } | null = null;
       const contentType = response.headers.get("content-type") ?? "";
       if (contentType.includes("application/json")) {
         try {
           result = (await response.json()) as {
             authenticated?: boolean;
+            otpRequired?: boolean;
             email?: string;
             sessionExpiresAt?: number;
             code?: string;
@@ -239,6 +259,13 @@ export function LoginScreen({
         } catch {
           result = null;
         }
+      }
+
+      if (response.ok && result?.otpRequired) {
+        setOtpRequired(true);
+        setPassword("");
+        setError("A 6-digit sign-in code was sent to your administrator email.");
+        return;
       }
 
       if (response.ok && result?.authenticated) {
@@ -273,7 +300,7 @@ export function LoginScreen({
     }
   }
 
-  const canSubmit = !busy && Boolean(email.trim()) && Boolean(password) && (!authConfigured || Boolean(turnstileToken));
+  const canSubmit = !busy && Boolean(email.trim()) && (otpRequired ? /^\\d{6}$/.test(otpCode) : Boolean(password) && (!authConfigured || Boolean(turnstileToken)));
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] px-4 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+env(safe-area-inset-top))] text-[var(--ink)] sm:px-6">
@@ -406,7 +433,26 @@ export function LoginScreen({
                   </div>
                 </div>
 
-                {authConfigured && (
+                {otpRequired && (
+                  <div>
+                    <label htmlFor="login-otp" className="block text-[13px] font-medium text-[var(--ink)]">Email verification code</label>
+                    <input
+                      id="login-otp"
+                      name="otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\\D/g, "").slice(0, 6))}
+                      placeholder="Enter 6-digit code"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 text-[14px] tracking-[0.25em] text-[var(--ink)] outline-none focus:border-[var(--ink)]"
+                    />
+                    <p className="mt-1.5 text-[12px] text-[var(--muted)]">Check your inbox. The code expires shortly.</p>
+                  </div>
+                )}
+
+                {!otpRequired && authConfigured && (
                   <div className="pt-0.5" aria-label="Verification">
                     <div className="relative min-h-[65px] w-full overflow-x-auto rounded-lg">
                       {turnstileStatus === "loading" && (
@@ -464,7 +510,7 @@ export function LoginScreen({
                   className="mt-1 w-full"
                 >
                   {busy && <RefreshIcon size="xs" className="animate-spin" />}
-                  {busy ? "Signing in..." : "Sign in"}
+                  {busy ? "Verifying..." : otpRequired ? "Verify and sign in" : "Continue"}
                 </Button>
               </form>
             </>
