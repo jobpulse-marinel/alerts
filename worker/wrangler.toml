@@ -33,6 +33,21 @@ store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
 secret_name = "ADMIN1_PASSWORD"
 
 [[secrets_store_secrets]]
+binding = "ADMIN2_EMAIL"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "USER2_EMAIL"
+
+[[secrets_store_secrets]]
+binding = "ADMIN2_NAME"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "USER2_NAME"
+
+[[secrets_store_secrets]]
+binding = "ADMIN2_PASSWORD"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "USER2_PASSWORD"
+
+[[secrets_store_secrets]]
 binding = "SESSION_SECRET"
 store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
 secret_name = "SESSION_SECRET"
