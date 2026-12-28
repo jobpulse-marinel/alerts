@@ -343,12 +343,10 @@ export function LoginScreen({
                 )}
 
 
-                {!otpRequired && (
-                  <div className="space-y-1">
-                    <div ref={turnstileContainerRef} className="flex min-h-[65px] justify-center" aria-label="Security verification" />
-                    {!turnstileToken && <p className="text-center text-[11px] text-[var(--muted)]">Complete the security check to continue.</p>}
-                  </div>
-                )}
+                <div className={otpRequired ? "hidden" : "space-y-1"}>
+                  <div ref={turnstileContainerRef} className="flex min-h-[65px] justify-center" aria-label="Security verification" />
+                  {!turnstileToken && <p className="text-center text-[11px] text-[var(--muted)]">Complete the security check to continue.</p>}
+                </div>
 
                 {error && (
                   <div
