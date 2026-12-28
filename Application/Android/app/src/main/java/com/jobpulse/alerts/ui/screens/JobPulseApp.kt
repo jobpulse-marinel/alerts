@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -216,10 +217,14 @@ fun JobPulseApp(
             Scaffold(
                 modifier = Modifier.weight(1f),
                 containerColor = JpColors.Bg,
+                // MainActivity already applies WindowInsets.safeDrawing globally.
+                // Avoid applying the status/navigation bar insets a second time.
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = { SnackbarHost(snackbar) },
                 topBar = {
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = JpColors.Surface),
+                        windowInsets = WindowInsets(0, 0, 0, 0),
                         title = {
                             Text(
                                 if (currentTab == AppTab.FEED) "JobPulse" else currentTab.label,
