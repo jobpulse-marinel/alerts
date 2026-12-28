@@ -53,6 +53,6 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   return jsonResponse({
     ...rendered,
     emailConfigured,
-    defaultRecipientConfigured: Boolean(authEnv.ALERT_TO_EMAIL?.trim() || authEnv.ADMIN_EMAIL?.trim() || resolveFromMailbox(env)),
+    defaultRecipientConfigured: Boolean(authEnv.ALERT_TO_EMAIL?.trim() || authEnv.ADMIN_EMAIL?.trim() || resolveFromMailbox(authEnv)),
   });
 };
