@@ -175,6 +175,7 @@ export function LoginScreen({
       }
 
     } catch {
+      resetTurnstile();
       setError("Unable to sign in right now. Please try again.");
     } finally {
       setBusy(false);
