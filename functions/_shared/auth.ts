@@ -80,7 +80,10 @@ export function jsonResponse(data: unknown, status = 200, headers: HeadersInit =
   });
 }
 
-export type ConfiguredAuthEnv = AuthEnv & {
+type SecretFieldNames = "ADMIN_EMAIL" | "ADMIN_PASSWORD" | "SESSION_SECRET" | "TURNSTILE_SECRET_KEY" | "SMTP_SERVER" | "SMTP_USERNAME" | "SMTP_PASSWORD" | "SMTP_PORT" | "ALERT_FROM_EMAIL" | "ALERT_TO_EMAIL" | `ADMIN${1|2|3|4|5|6|7|8|9|10}_EMAIL` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_PASSWORD` | `ADMIN${1|2|3|4|5|6|7|8|9|10}_NAME`;
+export type ResolvedAuthEnv = Omit<AuthEnv, SecretFieldNames> & { [K in SecretFieldNames]?: string };
+
+export type ConfiguredAuthEnv = ResolvedAuthEnv & {
   SESSION_SECRET: string;
   TURNSTILE_SECRET_KEY: string;
   AUTH_KV: KVNamespaceLike;
@@ -88,7 +91,7 @@ export type ConfiguredAuthEnv = AuthEnv & {
 
 export type AdminAccount = { email: string; password: string; name: string };
 
-export function getAdminAccounts(env: AuthEnv): AdminAccount[] {
+export function getAdminAccounts(env: ResolvedAuthEnv): AdminAccount[] {
   const accounts: AdminAccount[] = [];
   for (let index = 1; index <= 10; index += 1) {
     const email = env[`ADMIN${index}_EMAIL` as keyof AuthEnv];
@@ -105,7 +108,7 @@ export function getAdminAccounts(env: AuthEnv): AdminAccount[] {
   return accounts;
 }
 
-export function hasAuthConfig(env: AuthEnv): env is ConfiguredAuthEnv {
+export function hasAuthConfig(env: ResolvedAuthEnv): env is ConfiguredAuthEnv {
   return Boolean(
     getAdminAccounts(env).length > 0
     && env.SESSION_SECRET
@@ -261,7 +264,7 @@ export function constantTimeEqual(left: string, right: string) {
 
 
 /** Resolve Cloudflare Secrets Store bindings once per request. Values remain server-side. */
-export async function resolveAuthEnv(env: AuthEnv): Promise<AuthEnv> {
+export async function resolveAuthEnv(env: AuthEnv): Promise<ResolvedAuthEnv> {
   const keys = [
     "ADMIN_EMAIL", "ADMIN_PASSWORD",
     ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_EMAIL`),
@@ -277,5 +280,5 @@ export async function resolveAuthEnv(env: AuthEnv): Promise<AuthEnv> {
       resolved[key] = await (value as SecretsStoreSecretLike).get();
     }
   }));
-  return resolved as AuthEnv;
+  return resolved as ResolvedAuthEnv;
 }
