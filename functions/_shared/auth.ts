@@ -6,51 +6,54 @@ export interface KVNamespaceLike {
   delete(key: string): Promise<void>;
 }
 
+export interface SecretsStoreSecretLike { get(): Promise<string>; }
+type SecretValue = string | SecretsStoreSecretLike | undefined;
+
 export type AuthEnv = {
-  ADMIN_EMAIL?: string;
-  ADMIN_PASSWORD?: string;
-  ADMIN1_EMAIL?: string;
-  ADMIN1_PASSWORD?: string;
-  ADMIN1_NAME?: string;
-  ADMIN2_EMAIL?: string;
-  ADMIN2_PASSWORD?: string;
-  ADMIN2_NAME?: string;
-  ADMIN3_EMAIL?: string;
-  ADMIN3_PASSWORD?: string;
-  ADMIN3_NAME?: string;
-  ADMIN4_EMAIL?: string;
-  ADMIN4_PASSWORD?: string;
-  ADMIN4_NAME?: string;
-  ADMIN5_EMAIL?: string;
-  ADMIN5_PASSWORD?: string;
-  ADMIN5_NAME?: string;
-  ADMIN6_EMAIL?: string;
-  ADMIN6_PASSWORD?: string;
-  ADMIN6_NAME?: string;
-  ADMIN7_EMAIL?: string;
-  ADMIN7_PASSWORD?: string;
-  ADMIN7_NAME?: string;
-  ADMIN8_EMAIL?: string;
-  ADMIN8_PASSWORD?: string;
-  ADMIN8_NAME?: string;
-  ADMIN9_EMAIL?: string;
-  ADMIN9_PASSWORD?: string;
-  ADMIN9_NAME?: string;
-  ADMIN10_EMAIL?: string;
-  ADMIN10_PASSWORD?: string;
-  ADMIN10_NAME?: string;
-  SESSION_SECRET?: string;
-  TURNSTILE_SECRET_KEY?: string;
-  SMTP_SERVER?: string;
-  SMTP_USERNAME?: string;
-  SMTP_PASSWORD?: string;
-  SMTP_PORT?: string;
-  ALERT_FROM_EMAIL?: string;
-  ALERT_TO_EMAIL?: string;
+  ADMIN_EMAIL?: SecretValue;
+  ADMIN_PASSWORD?: SecretValue;
+  ADMIN1_EMAIL?: SecretValue;
+  ADMIN1_PASSWORD?: SecretValue;
+  ADMIN1_NAME?: SecretValue;
+  ADMIN2_EMAIL?: SecretValue;
+  ADMIN2_PASSWORD?: SecretValue;
+  ADMIN2_NAME?: SecretValue;
+  ADMIN3_EMAIL?: SecretValue;
+  ADMIN3_PASSWORD?: SecretValue;
+  ADMIN3_NAME?: SecretValue;
+  ADMIN4_EMAIL?: SecretValue;
+  ADMIN4_PASSWORD?: SecretValue;
+  ADMIN4_NAME?: SecretValue;
+  ADMIN5_EMAIL?: SecretValue;
+  ADMIN5_PASSWORD?: SecretValue;
+  ADMIN5_NAME?: SecretValue;
+  ADMIN6_EMAIL?: SecretValue;
+  ADMIN6_PASSWORD?: SecretValue;
+  ADMIN6_NAME?: SecretValue;
+  ADMIN7_EMAIL?: SecretValue;
+  ADMIN7_PASSWORD?: SecretValue;
+  ADMIN7_NAME?: SecretValue;
+  ADMIN8_EMAIL?: SecretValue;
+  ADMIN8_PASSWORD?: SecretValue;
+  ADMIN8_NAME?: SecretValue;
+  ADMIN9_EMAIL?: SecretValue;
+  ADMIN9_PASSWORD?: SecretValue;
+  ADMIN9_NAME?: SecretValue;
+  ADMIN10_EMAIL?: SecretValue;
+  ADMIN10_PASSWORD?: SecretValue;
+  ADMIN10_NAME?: SecretValue;
+  SESSION_SECRET?: SecretValue;
+  TURNSTILE_SECRET_KEY?: SecretValue;
+  SMTP_SERVER?: SecretValue;
+  SMTP_USERNAME?: SecretValue;
+  SMTP_PASSWORD?: SecretValue;
+  SMTP_PORT?: SecretValue;
+  ALERT_FROM_EMAIL?: SecretValue;
+  ALERT_TO_EMAIL?: SecretValue;
   AUTH_KV?: KVNamespaceLike;
   JOBS_CACHE_KV?: KVNamespaceLike;
   __SMTP_TRANSPORT?: SmtpTransport;
-  JOBPULSE_SECRETS?: ServiceBindingLike;
+
 };
 
 export type PagesFunction<Env> = (context: {
@@ -257,32 +260,22 @@ export function constantTimeEqual(left: string, right: string) {
 }
 
 
-export interface ServiceBindingLike {
-  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
-}
-
-export type SecretsBridgeEnv = AuthEnv & {
-  JOBPULSE_SECRETS?: ServiceBindingLike;
-};
-
-/**
- * Load production credentials from the private Cloudflare Worker Service Binding.
- * Secret material is consumed only inside Pages Functions and is never returned
- * to the browser. Local development may continue using .dev.vars.
- */
+/** Resolve Cloudflare Secrets Store bindings once per request. Values remain server-side. */
 export async function resolveAuthEnv(env: AuthEnv): Promise<AuthEnv> {
-  if (!env.JOBPULSE_SECRETS) return env;
-  try {
-    const response = await env.JOBPULSE_SECRETS.fetch("https://jobpulse-secrets-bridge/internal/config", {
-      method: "GET",
-      headers: { "Accept": "application/json", "Cache-Control": "no-store" },
-    });
-    if (!response.ok) return env;
-    const payload = await response.json() as { ok?: boolean; secrets?: Partial<AuthEnv> };
-    if (!payload.ok || !payload.secrets) return env;
-    return { ...env, ...payload.secrets };
-  } catch {
-    // Keep local Pages development and explicit Pages environment variables working.
-    return env;
-  }
+  const keys = [
+    "ADMIN_EMAIL", "ADMIN_PASSWORD",
+    ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_EMAIL`),
+    ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_PASSWORD`),
+    ...Array.from({ length: 10 }, (_, i) => `ADMIN${i + 1}_NAME`),
+    "SESSION_SECRET", "TURNSTILE_SECRET_KEY", "SMTP_SERVER", "SMTP_USERNAME",
+    "SMTP_PASSWORD", "SMTP_PORT", "ALERT_FROM_EMAIL", "ALERT_TO_EMAIL",
+  ] as const;
+  const resolved: Record<string, unknown> = { ...env };
+  await Promise.all(keys.map(async (key) => {
+    const value = (env as Record<string, unknown>)[key];
+    if (value && typeof value === "object" && "get" in value && typeof value.get === "function") {
+      resolved[key] = await (value as SecretsStoreSecretLike).get();
+    }
+  }));
+  return resolved as AuthEnv;
 }
