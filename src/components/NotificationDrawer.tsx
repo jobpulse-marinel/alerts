@@ -172,10 +172,11 @@ export function NotificationDrawer({
                       isRead ? "opacity-70" : "bg-[var(--surface)]"
                     }`}
                   >
+                    <div className="min-w-0 flex-1">
                     <button
                       type="button"
                       onClick={() => onSelect(n)}
-                      className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                      className="flex w-full items-start gap-3 text-left"
                     >
                       <PlatformMark platform={n.platform} size={30} className="mt-0.5" />
                       <span className="min-w-0 flex-1">
@@ -199,6 +200,16 @@ export function NotificationDrawer({
                         </span>
                       </span>
                     </button>
+                    {n.matchedJobs && n.matchedJobs.length > 1 && (
+                      <div className="ml-10 mt-2 space-y-1 border-l-2 border-[var(--line)] pl-3">
+                        {n.matchedJobs.map((job) => (
+                          <button key={job.id} type="button" onClick={() => onSelect(n, job)} className="block w-full text-left text-[12px] text-[var(--ink)] hover:underline">
+                            {job.title} · {job.company}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    </div>
 
                     <div className="mt-0.5 flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
                       {onEmailNotif && (
