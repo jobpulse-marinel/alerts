@@ -1,8 +1,9 @@
-import { hasAuthConfig, jsonResponse, type AuthEnv, type PagesFunction } from "../_shared/auth";
+import { hasAuthConfig, resolveAuthEnv, jsonResponse, type AuthEnv, type PagesFunction } from "../_shared/auth";
 import { getSmtpReadiness, hasSmtpConfig } from "../_shared/smtp";
 import { SOURCE_URLS } from "./jobs";
 
 export const onRequestGet: PagesFunction<AuthEnv> = async ({ env }) => {
+  const authEnv = await resolveAuthEnv(env);
   const sessionSecretReady = Boolean(env.SESSION_SECRET && env.SESSION_SECRET.length >= 32);
   const authReadiness = {
     adminEmail: Boolean(env.ADMIN_EMAIL?.trim()),
@@ -17,7 +18,7 @@ export const onRequestGet: PagesFunction<AuthEnv> = async ({ env }) => {
     ok: true,
     remoteOnly: true,
     sourcesCount: Object.keys(SOURCE_URLS).length,
-    authConfigured: hasAuthConfig(env),
+    authConfigured: hasAuthConfig(authEnv),
     authReadiness,
     emailConfigured: hasSmtpConfig(env),
     emailReadiness,
