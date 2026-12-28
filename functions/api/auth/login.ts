@@ -19,7 +19,7 @@ import {
 export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) => {
   const authEnv = await resolveAuthEnv(env);
   if (!isSameOrigin(request)) return jsonResponse({ error: "Request not allowed" }, 403);
-  if (!hasAuthConfig(env)) {
+  if (!hasAuthConfig(authEnv)) {
     return jsonResponse({ code: "auth_not_configured", error: "Login security is not configured" }, 503);
   }
   if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
