@@ -97,6 +97,7 @@ class JobPulseViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var lastNewIds: Set<String> = emptySet()
+    private var lastSuccessfulFeedRefreshAt: Long = 0L
 
     init {
         refreshPermissionStatus()
@@ -168,6 +169,13 @@ class JobPulseViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun refreshIfStale() {
+        if (_state.value.authStatus != AuthStatus.SIGNED_IN) return
+        if (System.currentTimeMillis() - lastSuccessfulFeedRefreshAt >= 5 * 60 * 1000L) {
+            refreshJobs(silent = true)
+        }
+    }
+
     fun refreshJobs(silent: Boolean = false) {
         if (!silent) {
             _state.update { it.copy(feedLoading = true, feedError = null) }
@@ -180,6 +188,7 @@ class JobPulseViewModel(app: Application) : AndroidViewModel(app) {
                 lastNewIds = newIds
                 store.saveSeenJobIds(res.jobs.map { it.id } + prevSeen)
 
+                lastSuccessfulFeedRefreshAt = System.currentTimeMillis()
                 val current = _state.value
                 val notifs = buildNotifications(res.jobs, current.alerts, current.prefs, newIds)
                 if (newIds.isNotEmpty()) {
