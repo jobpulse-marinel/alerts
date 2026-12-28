@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshPermissionStatus()
+        viewModel.refreshIfStale()
     }
 
     private fun promptNotificationPermission() {
