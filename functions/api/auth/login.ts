@@ -63,7 +63,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
   }
 
   if (!body || typeof body !== "object" || Array.isArray(body)) return jsonResponse({ error: "Invalid request" }, 400);
-  const { email, password, turnstileToken } = body as { email?: unknown; password?: unknown; turnstileToken?: unknown };
+  const { email, password } = body as { email?: unknown; password?: unknown };
   if (
     typeof email !== "string"
     || typeof password !== "string"
@@ -72,34 +72,6 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     || email.length > 320
     || password.length > 1024
   ) return jsonResponse({ error: "Invalid email or password" }, 400);
-
-  if (typeof turnstileToken !== "string" || !turnstileToken || turnstileToken.length > 2048) {
-    return jsonResponse({ error: "Complete the security verification and try again" }, 400);
-  }
-
-  let verification: { success?: boolean; hostname?: string; action?: string };
-  try {
-    const verifyResponse = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        secret: authEnv.TURNSTILE_SECRET_KEY,
-        response: turnstileToken,
-        remoteip: request.headers.get("CF-Connecting-IP") ?? undefined,
-      }),
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!verifyResponse.ok) return jsonResponse({ error: "Security verification is temporarily unavailable" }, 503);
-    verification = await verifyResponse.json() as { success?: boolean; hostname?: string; action?: string };
-  } catch {
-    return jsonResponse({ error: "Security verification is temporarily unavailable" }, 503);
-  }
-
-  const requestHostname = new URL(request.url).hostname.toLowerCase();
-  const verifiedHostname = typeof verification.hostname === "string" ? verification.hostname.toLowerCase() : "";
-  if (!verification.success || verifiedHostname !== requestHostname || verification.action !== "login") {
-    return jsonResponse({ error: "Security verification failed. Please try again." }, 403);
-  }
 
   const normalizedEmail = email.trim().toLowerCase();
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
