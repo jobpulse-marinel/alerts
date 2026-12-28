@@ -1,0 +1,58 @@
+name = "jobpulse-alerts"
+main = "./src/index.ts"
+compatibility_date = "2026-12-28"
+workers_dev = true
+
+[assets]
+directory = "../dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = true
+
+[[kv_namespaces]]
+binding = "AUTH_KV"
+id = "21c0d7985cbd4ec08300cd00ff9ba856"
+
+[[kv_namespaces]]
+binding = "JOBS_CACHE_KV"
+id = "4c088514fe4c4c359fd3227ae5509b41"
+
+[[secrets_store_secrets]]
+binding = "ADMIN1_EMAIL"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "ADMIN1_EMAIL"
+
+[[secrets_store_secrets]]
+binding = "ADMIN1_NAME"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "ADMIN1_NAME"
+
+[[secrets_store_secrets]]
+binding = "ADMIN1_PASSWORD"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "ADMIN1_PASSWORD"
+
+[[secrets_store_secrets]]
+binding = "SESSION_SECRET"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "SESSION_SECRET"
+
+[[secrets_store_secrets]]
+binding = "TURNSTILE_SECRET_KEY"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "TURNSTILE_SECRET_KEY"
+
+[[secrets_store_secrets]]
+binding = "SMTP_SERVER"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "AWS_SES_SMTP_HOSTNAME"
+
+[[secrets_store_secrets]]
+binding = "SMTP_USERNAME"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "AWS_SES_SMTP_USERNAME"
+
+[[secrets_store_secrets]]
+binding = "SMTP_PASSWORD"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "AWS_SES_SMTP_PASSPWORD"
