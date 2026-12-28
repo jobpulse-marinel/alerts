@@ -105,11 +105,15 @@ object NotificationHelper {
         title: String,
         body: String,
         prefs: Prefs,
+        jobId: String? = null,
+        notificationId: String? = null,
     ) {
         if (!hasNotificationPermission(context)) return
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            jobId?.let { putExtra(MainActivity.EXTRA_NOTIFICATION_JOB_ID, it) }
+            notificationId?.let { putExtra(MainActivity.EXTRA_NOTIFICATION_ID, it) }
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -152,6 +156,8 @@ object NotificationHelper {
                 title = item.title,
                 body = "${item.company} · ${item.platform} — ${item.reason}",
                 prefs = prefs,
+                jobId = item.jobId,
+                notificationId = item.id,
             )
         }
     }
