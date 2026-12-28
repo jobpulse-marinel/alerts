@@ -1,6 +1,6 @@
 # JobPulse for Android
 
-Native **Kotlin + Jetpack Compose + Material 3** Android app connected to the exact same JobPulse backend and API (`https://alerts-dzx.pages.dev` by default).
+Native **Kotlin + Jetpack Compose + Material 3** Android app connected to the exact same JobPulse backend and API (`https://jobpulse-alerts.jobpulse.workers.dev` by default).
 
 - **Deployment guide:** [`./DEPLOYMENT.md`](./DEPLOYMENT.md)
 - **Shared API overview:** [`../README.md`](../README.md)
@@ -38,10 +38,10 @@ Native **Kotlin + Jetpack Compose + Material 3** Android app connected to the ex
 ## Run locally
 
 1. Open `/Application/Android/` in Android Studio and let Gradle sync.
-2. Point to your production or preview backend (default is `https://alerts-dzx.pages.dev`):
+2. Point to your production or preview backend (default is `https://jobpulse-alerts.jobpulse.workers.dev`):
    - In `gradle.properties`, or on the command line:
      ```bash
-     ./gradlew assembleDebug -PJOBPULSE_BASE_URL=https://alerts-dzx.pages.dev
+     ./gradlew assembleDebug -PJOBPULSE_BASE_URL=https://jobpulse-alerts.jobpulse.workers.dev
      ```
 3. Run the `app` configuration on an emulator or physical device.
 
