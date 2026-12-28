@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import type { Notif } from "../lib/types";
+import type { Job, Notif } from "../lib/types";
 import { BellIcon, CheckIcon, CloseIcon, MailIcon, PlatformMark, TrashIcon, VolumeIcon, VolumeOffIcon } from "./Icons";
 import { Button, IconButton } from "./ui";
 
@@ -26,7 +26,7 @@ export function NotificationDrawer({
   onMarkAllRead: () => void;
   onClearAll: () => void;
   onDismiss: (notif: Notif) => void;
-  onSelect: (notif: Notif) => void;
+  onSelect: (notif: Notif, job?: Job) => void;
   onEmailNotif?: (notif: Notif) => void;
   soundEnabled?: boolean;
   onToggleSound?: () => void;
@@ -175,7 +175,7 @@ export function NotificationDrawer({
                     <div className="min-w-0 flex-1">
                     <button
                       type="button"
-                      onClick={() => onSelect(n)}
+                      onClick={() => onSelect(n, n.matchedJobs?.[0])
                       className="flex w-full items-start gap-3 text-left"
                     >
                       <PlatformMark platform={n.platform} size={30} className="mt-0.5" />
