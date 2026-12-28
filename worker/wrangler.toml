@@ -39,37 +39,37 @@ secret_name = "USER2_EMAIL"
 
 [[secrets_store_secrets]]
 binding = "ADMIN2_NAME"
-store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+store_id = "e3943ca40c0e4f5f5fbd8b902d"
 secret_name = "USER2_NAME"
 
 [[secrets_store_secrets]]
 binding = "ADMIN2_PASSWORD"
-store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+store_id = "e3943ca40c0e4f5fbd8b902d"
 secret_name = "USER2_PASSWORD"
 
 [[secrets_store_secrets]]
 binding = "SESSION_SECRET"
-store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+store_id = "e3943ca40c0e4f5fbd8b902d"
 secret_name = "SESSION_SECRET"
 
 [[secrets_store_secrets]]
 binding = "TURNSTILE_SECRET_KEY"
-store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+store_id = "e3943ca40c0e4f5fbd8b902d"
 secret_name = "TURNSTILE_SECRET_KEY"
 
 [[secrets_store_secrets]]
 binding = "SMTP_SERVER"
-store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+store_id = "e3943ca40c0e4f5fbd8b902d"
 secret_name = "AWS_SES_SMTP_HOSTNAME"
 
 [[secrets_store_secrets]]
 binding = "SMTP_USERNAME"
-store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+store_id = "e3943ca40c0e4f5fbd8b902d"
 secret_name = "AWS_SES_SMTP_USERNAME"
 
 [[secrets_store_secrets]]
 binding = "SMTP_PASSWORD"
-store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
-secret_name = "AWS_SES_SMTP_PASSPWORD"
+store_id = "e3943ca40c0e4f5fbd8b902d"
+secret_name = "AWS_SES_SMTP_PASSWORD"
 
-# ALERT_FROM_EMAIL may be set to a sender identity verified in Amazon SES.
+# ALERT_FROM_EMAIL falls back to the configured administrator email.
