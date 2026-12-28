@@ -5,9 +5,11 @@ import { SOURCE_URLS } from "./jobs";
 export const onRequestGet: PagesFunction<AuthEnv> = async ({ env }) => {
   const authEnv = await resolveAuthEnv(env);
   const sessionSecretReady = Boolean(authEnv.SESSION_SECRET && authEnv.SESSION_SECRET.length >= 32);
+  const configuredAdmins = Object.keys(authEnv).filter((key) => /^ADMIN(?:[1-9]|10)_(?:EMAIL|PASSWORD)$/.test(key));
   const authReadiness = {
-    adminEmail: Boolean(authEnv.ADMIN1_EMAIL?.trim() || authEnv.ADMIN_EMAIL?.trim()),
-    adminPassword: Boolean(authEnv.ADMIN1_PASSWORD || authEnv.ADMIN_PASSWORD),
+    adminEmail: Boolean(authEnv.ADMIN_EMAIL?.trim() || Array.from({ length: 10 }, (_, i) => authEnv[`ADMIN${i + 1}_EMAIL` as keyof typeof authEnv]).some((value) => typeof value === "string" && value.trim())),
+    adminPassword: Boolean(authEnv.ADMIN_PASSWORD?.trim() || Array.from({ length: 10 }, (_, i) => authEnv[`ADMIN${i + 1}_PASSWORD` as keyof typeof authEnv]).some((value) => typeof value === "string" && value.trim())),
+    configuredAdminSlots: Math.floor(configuredAdmins.length / 2),
     sessionSecret: sessionSecretReady,
     authKv: Boolean(env.AUTH_KV),
   };
