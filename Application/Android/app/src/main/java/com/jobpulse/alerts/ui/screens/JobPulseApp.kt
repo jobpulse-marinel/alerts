@@ -115,6 +115,21 @@ import com.jobpulse.alerts.ui.theme.JpColors
 import java.text.DateFormat
 import java.util.Date
 
+private fun openInDefaultBrowser(context: android.content.Context, url: String) {
+    val uri = Uri.parse(url)
+    val intent = Intent(Intent.ACTION_VIEW, uri)
+        .addCategory(Intent.CATEGORY_BROWSABLE)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val defaultBrowser = context.packageManager.defaultBrowserPackageName
+    if (!defaultBrowser.isNullOrBlank()) intent.setPackage(defaultBrowser)
+    try {
+        context.startActivity(intent)
+    } catch (_: android.content.ActivityNotFoundException) {
+        val browserIntent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+        context.startActivity(Intent.createChooser(browserIntent, "Open application in browser"))
+    }
+}
+
 private enum class AppTab(val label: String) {
     FEED("Feed"),
     SAVED("Saved"),
@@ -920,7 +935,7 @@ fun JobPulseApp(
                     Button(
                         onClick = {
                             safeExternalUrl(job.applyUrl, job.platform)?.let { url ->
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                openInDefaultBrowser(context, url)
                             }
                         },
                         modifier = Modifier.weight(1f),
