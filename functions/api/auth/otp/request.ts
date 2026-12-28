@@ -55,7 +55,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     return jsonResponse({ error: "Sign-in isn't ready yet.", code: "auth_not_configured" }, 503);
   }
 
-  if (!hasSmtpConfig(env)) {
+  if (!hasSmtpConfig(authEnv)) {
     return jsonResponse({ error: "Email delivery isn't configured yet.", code: "smtp_not_configured" }, 503);
   }
 
@@ -98,7 +98,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     dashboardUrl,
   });
 
-  const result = await sendSmtpEmail(env, {
+  const result = await sendSmtpEmail(authEnv, {
     to: normalizedEmail,
     subject: rendered.subject,
     html: rendered.html,
