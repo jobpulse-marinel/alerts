@@ -26,7 +26,7 @@ class JobSyncWorker(
 
         return try {
             val api = JobPulseApi(store)
-            val response = api.fetchJobs()
+            val response = api.fetchJobs(force = true)
             val previousSeen = store.loadSeenJobIds()
             val newIds = if (previousSeen.isEmpty()) {
                 emptySet()
