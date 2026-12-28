@@ -101,6 +101,7 @@ class JobPulseApi(
         }
     }
 
+    // force=true is used for explicit refreshes so clients do not mistake a cache hit for a live sync.
     suspend fun fetchJobs(force: Boolean = false): JobsResponse = withContext(Dispatchers.IO) {
         val endpoint = if (force) "$origin/api/jobs?refresh=1" else "$origin/api/jobs"
         val request = Request.Builder()
