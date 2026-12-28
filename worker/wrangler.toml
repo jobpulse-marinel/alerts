@@ -56,3 +56,8 @@ secret_name = "AWS_SES_SMTP_USERNAME"
 binding = "SMTP_PASSWORD"
 store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
 secret_name = "AWS_SES_SMTP_PASSPWORD"
+
+# Required with Amazon SES: the SMTP username is not an email address.
+# Set a sender verified in SES, then uncomment.
+# [vars]
+# ALERT_FROM_EMAIL = "JobPulse <alerts@your-verified-domain>"
