@@ -45,6 +45,7 @@ jobs:
         run: |
           test -f dist/index.html
           test -f worker/wrangler.toml
+          npx wrangler --version
           ! grep -R "jobpulse-secrets-bridge" worker src functions public
 
       - name: Deploy unified Worker with direct Secrets Store bindings
