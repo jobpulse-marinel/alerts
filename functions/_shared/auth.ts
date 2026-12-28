@@ -63,7 +63,7 @@ export type PagesFunction<Env> = (context: {
 const SESSION_COOKIE = "__Host-jobpulse_session";
 // Fixed, non-sliding one-year session. KV and the signed HttpOnly cookie share this expiry.
 const SESSION_TTL_SECONDS = 365 * 24 * 60 * 60;
-const LOGIN_WINDOW_SECONDS = 15 * 60;
+const LOGIN_WINDOW_SECONDS = 60;
 const LOGIN_MAX_FAILURES = 10;
 const encoder = new TextEncoder();
 
