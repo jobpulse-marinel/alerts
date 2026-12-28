@@ -11,7 +11,6 @@ Open `<your-backend-url>/api/health` in a browser and confirm:
 - `authConfigured: true` (all 4 auth secrets + `AUTH_KV` bound on Cloudflare Worker)
 - `emailConfigured: true` (optional — required only for sending HTML alert emails)
 
-Confirm your Turnstile widget allows the exact hostname configured in `JOBPULSE_BASE_URL` (for example `alerts-dzx.pages.dev` or your custom domain).
 
 ---
 
@@ -29,7 +28,7 @@ To target a different domain or staging deployment without editing source files,
 ./gradlew bundleRelease -PJOBPULSE_BASE_URL=https://jobs.yourdomain.com
 ```
 
-> Never put `ADMIN_PASSWORD`, `SESSION_SECRET`, `TURNSTILE_SECRET_KEY`, `SMTP_SERVER`, `SMTP_USERNAME`, or `SMTP_PASSWORD` inside `BuildConfig` or Gradle files.
+> Never put `ADMIN_PASSWORD`, `SESSION_SECRET`, `SMTP_SERVER`, `SMTP_USERNAME`, or `SMTP_PASSWORD` inside `BuildConfig` or Gradle files.
 
 ---
 
@@ -79,7 +78,7 @@ Outputs:
    - No third-party ad tracking or analytics SDKs.
 3. Upload `app-release.aab` to **Internal testing** first.
 4. On a test device (Android 13+):
-   - Sign in through the Cloudflare Turnstile WebView.
+   - Sign in through the same-origin WebView; enter the 6-digit email OTP.
    - Verify **Settings → Allow notifications** triggers the OS permission dialog.
    - Toggle **Alert sound**, preview **Chime / Ping / Pulse**, and tap **Send test alert**.
    - Create an alert rule, preview its HTML email, and verify **Apply** opens the official HTTPS source site.
