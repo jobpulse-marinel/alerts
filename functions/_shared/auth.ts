@@ -272,12 +272,17 @@ export type SecretsBridgeEnv = AuthEnv & {
  */
 export async function resolveAuthEnv(env: AuthEnv): Promise<AuthEnv> {
   if (!env.JOBPULSE_SECRETS) return env;
-  const response = await env.JOBPULSE_SECRETS.fetch("https://jobpulse-secrets-bridge/internal/config", {
-    method: "GET",
-    headers: { "Accept": "application/json", "Cache-Control": "no-store" },
-  });
-  if (!response.ok) throw new Error("Secrets bridge unavailable");
-  const payload = await response.json() as { ok?: boolean; secrets?: Partial<AuthEnv> };
-  if (!payload.ok || !payload.secrets) throw new Error("Secrets bridge not configured");
-  return { ...env, ...payload.secrets };
+  try {
+    const response = await env.JOBPULSE_SECRETS.fetch("https://jobpulse-secrets-bridge/internal/config", {
+      method: "GET",
+      headers: { "Accept": "application/json", "Cache-Control": "no-store" },
+    });
+    if (!response.ok) return env;
+    const payload = await response.json() as { ok?: boolean; secrets?: Partial<AuthEnv> };
+    if (!payload.ok || !payload.secrets) return env;
+    return { ...env, ...payload.secrets };
+  } catch {
+    // Keep local Pages development and explicit Pages environment variables working.
+    return env;
+  }
 }
