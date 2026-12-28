@@ -35,6 +35,7 @@ final class JobPulseViewModel: ObservableObject {
     let store: KeychainStore
     let api: JobPulseAPI
     private var lastNewIds: Set<String> = []
+    private var lastSuccessfulFeedRefreshAt: Date?
 
     var unreadCount: Int {
         let read = Set(prefs.readIds)
@@ -112,6 +113,12 @@ final class JobPulseViewModel: ObservableObject {
         showToast("Signed out.")
     }
 
+    func refreshIfStale() {
+        guard authStatus == .signedIn else { return }
+        guard Date().timeIntervalSince(lastSuccessfulFeedRefreshAt ?? .distantPast) >= 5 * 60 else { return }
+        Task { await refreshJobs(silent: true, force: true) }
+    }
+
     func refreshJobs(silent: Bool = false, force: Bool = true) async {
         if !silent {
             feedLoading = true
@@ -137,6 +144,7 @@ final class JobPulseViewModel: ObservableObject {
                 }
             }
 
+            lastSuccessfulFeedRefreshAt = Date()
             jobs = res.jobs
             sources = res.sources
             notifications = built
