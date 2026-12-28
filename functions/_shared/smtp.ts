@@ -348,7 +348,7 @@ class SmtpProtocolError extends Error {
 
 function rejectedAt(stage: string, reply: { code: number; lines: string[] }, message: string): SmtpProtocolError {
   const lastLine = reply.lines[reply.lines.length - 1] ?? "";
-  const detail = lastLine.replace(/^\\d{3}[ -]/, "").replace(/[\\r\\n\\0]/g, " ").slice(0, 180);
+  const detail = lastLine.slice(4).replaceAll("\r", " ").replaceAll("\n", " ").replaceAll("\0", " ").slice(0, 180);
   return new SmtpProtocolError("rejected", message, stage, reply.code, detail || undefined);
 }
 
