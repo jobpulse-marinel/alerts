@@ -9,7 +9,7 @@ import {
 
 export const onRequestGet: PagesFunction<AuthEnv> = async ({ request, env }) => {
   const authEnv = await resolveAuthEnv(env);
-  if (!hasAuthConfig(env)) {
+  if (!hasAuthConfig(authEnv)) {
     return jsonResponse(
       {
         authenticated: false,
