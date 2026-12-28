@@ -43,8 +43,7 @@ import java.net.URI
 
 /**
  * Loads the exact same-origin JobPulse sign-in page inside a scoped WebView so
- * Cloudflare Turnstile verification and the __Host-jobpulse_session cookie work
- * identically to the web deployment with zero security bypass.
+ * The same-origin sign-in page uses email OTP and the __Host-jobpulse_session cookie.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -163,10 +162,8 @@ fun LoginWebScreen(
                                     if (scheme == "about" || scheme == "data" || scheme == "blob") return false
                                     if (scheme != "https") return true
                                     val targetHost = uri.host?.lowercase() ?: return true
-                                    // Allow the app origin and Cloudflare Turnstile verification challenge only
-                                    return targetHost != allowedHost &&
-                                        targetHost != "challenges.cloudflare.com" &&
-                                        !targetHost.endsWith(".challenges.cloudflare.com")
+                                    // Keep the embedded sign-in page strictly same-origin.
+                                    return targetHost != allowedHost
                                 }
 
                                 override fun onPageFinished(view: WebView?, url: String?) {
