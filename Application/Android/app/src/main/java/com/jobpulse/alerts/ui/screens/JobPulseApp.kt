@@ -953,6 +953,21 @@ fun JobPulseApp(
                                         Text(notif.title, fontSize = 13.5.sp, fontWeight = if (read) FontWeight.Normal else FontWeight.SemiBold, color = JpColors.Ink)
                                         Text("${notif.company} · ${notif.platform} · ${notif.whenLabel}", fontSize = 12.sp, color = JpColors.Muted)
                                         Text(notif.reason, fontSize = 11.5.sp, color = JpColors.Faint)
+                                        if (notif.matchedJobs.size > 1) {
+                                            Spacer(Modifier.height(6.dp))
+                                            notif.matchedJobs.forEach { matchedJob ->
+                                                TextButton(
+                                                    onClick = {
+                                                        viewModel.markNotifRead(notif.id)
+                                                        selectedJob = matchedJob
+                                                        showNotifsSheet = false
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                                                ) {
+                                                    Text("${matchedJob.title} · ${matchedJob.company}", fontSize = 12.sp, color = JpColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                }
+                                            }
+                                        }
                                     }
                                     IconButton(onClick = { viewModel.dismissNotif(notif.id) }, modifier = Modifier.size(28.dp)) {
                                         Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = JpColors.Faint, modifier = Modifier.size(15.dp))
