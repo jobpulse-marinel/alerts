@@ -1,4 +1,6 @@
 type MiddlewareContext = {
+  request?: Request;
+  env?: { JOBPULSE_API?: { fetch(request: Request): Promise<Response> } };
   next: () => Promise<Response>;
 };
 
@@ -13,8 +15,13 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
 };
 
-export const onRequest = async ({ next }: MiddlewareContext) => {
-  const response = await next();
+export const onRequest = async ({ request, env, next }: MiddlewareContext) => {
+  const pathname = request ? new URL(request.url).pathname : "";
+  // Keep all application APIs on the Worker that owns the Secrets Store bindings.
+  // The Pages site remains the static frontend and proxies API requests server-to-server.
+  const response = pathname.startsWith("/api/") && env?.JOBPULSE_API
+    ? await env.JOBPULSE_API.fetch(request!)
+    : await next();
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     if (!headers.has(name)) headers.set(name, value);
