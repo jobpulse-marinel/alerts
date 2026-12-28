@@ -96,8 +96,10 @@ export function getAdminAccounts(env: ResolvedAuthEnv): AdminAccount[] {
     const email = env[`ADMIN${index}_EMAIL` as keyof AuthEnv];
     const password = env[`ADMIN${index}_PASSWORD` as keyof AuthEnv];
     const name = env[`ADMIN${index}_NAME` as keyof AuthEnv];
-    if (typeof email === "string" && email.trim() && typeof password === "string" && password) {
-      accounts.push({ email: email.trim(), password, name: typeof name === "string" && name.trim() ? name.trim() : `Admin ${index}` });
+    if (typeof email === "string" && email.trim() && typeof password === "string" && password.trim()) {
+      // Secret Store values can contain accidental surrounding whitespace from copy/paste.
+      // Normalize only the stored secret; never log or return it.
+      accounts.push({ email: email.trim(), password: password.trim(), name: typeof name === "string" && name.trim() ? name.trim() : `Admin ${index}` });
     }
   }
   // Backward compatibility while migrating the original single-admin deployment.
