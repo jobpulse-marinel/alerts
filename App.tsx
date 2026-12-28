@@ -936,11 +936,12 @@ export default function App() {
     search.trim() || category !== "All" || platformFilter !== "All Sources" || typeFilter !== "All types",
   );
 
-  const handleSelectNotif = (notif: Notif) => {
+  const handleSelectNotif = (notif: Notif, selectedJob?: Job) => {
     if (!prefs.readIds.includes(notif.id)) {
       updatePrefs({ ...prefs, readIds: [...prefs.readIds, notif.id] });
     }
-    const found = jobs.find((j) => j.id === notif.jobId) ?? savedMap[notif.jobId]?.job;
+    const targetId = selectedJob?.id ?? notif.jobId;
+    const found = selectedJob ?? jobs.find((j) => j.id === targetId) ?? savedMap[targetId]?.job ?? notif.matchedJobs?.find((j) => j.id === targetId);
     if (found) {
       setSelected(found);
       setNotifOpen(false);
