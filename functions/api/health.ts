@@ -4,15 +4,15 @@ import { SOURCE_URLS } from "./jobs";
 
 export const onRequestGet: PagesFunction<AuthEnv> = async ({ env }) => {
   const authEnv = await resolveAuthEnv(env);
-  const sessionSecretReady = Boolean(env.SESSION_SECRET && env.SESSION_SECRET.length >= 32);
+  const sessionSecretReady = Boolean(authEnv.SESSION_SECRET && authEnv.SESSION_SECRET.length >= 32);
   const authReadiness = {
-    adminEmail: Boolean(env.ADMIN_EMAIL?.trim()),
-    adminPassword: Boolean(env.ADMIN_PASSWORD),
+    adminEmail: Boolean(authEnv.ADMIN1_EMAIL?.trim() || authEnv.ADMIN_EMAIL?.trim()),
+    adminPassword: Boolean(authEnv.ADMIN1_PASSWORD || authEnv.ADMIN_PASSWORD),
     sessionSecret: sessionSecretReady,
-    turnstileSecret: Boolean(env.TURNSTILE_SECRET_KEY),
+    turnstileSecret: Boolean(authEnv.TURNSTILE_SECRET_KEY),
     authKv: Boolean(env.AUTH_KV),
   };
-  const emailReadiness = getSmtpReadiness(env);
+  const emailReadiness = getSmtpReadiness(authEnv);
 
   return jsonResponse({
     ok: true,
@@ -20,7 +20,7 @@ export const onRequestGet: PagesFunction<AuthEnv> = async ({ env }) => {
     sourcesCount: Object.keys(SOURCE_URLS).length,
     authConfigured: hasAuthConfig(authEnv),
     authReadiness,
-    emailConfigured: hasSmtpConfig(env),
+    emailConfigured: hasSmtpConfig(authEnv),
     emailReadiness,
     otpConfigured: Boolean(env.AUTH_KV && sessionSecretReady && hasSmtpConfig(env)),
     kvBound: {
