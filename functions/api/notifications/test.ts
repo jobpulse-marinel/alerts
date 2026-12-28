@@ -31,7 +31,7 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
     return jsonResponse({ error: "Invalid JSON payload" }, 400);
   }
 
-  if (!hasSmtpConfig(env)) {
+  if (!hasSmtpConfig(authEnv)) {
     return jsonResponse({ error: "Email delivery isn't configured yet.", emailConfigured: false }, 503);
   }
 
