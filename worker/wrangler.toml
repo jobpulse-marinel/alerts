@@ -58,6 +58,11 @@ store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
 secret_name = "TURNSTILE_SECRET_KEY"
 
 [[secrets_store_secrets]]
+binding = "EMAIL_FROM"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "EMAIL_FROM"
+
+[[secrets_store_secrets]]
 binding = "SMTP_SERVER"
 store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
 secret_name = "AWS_SES_SMTP_HOSTNAME"
