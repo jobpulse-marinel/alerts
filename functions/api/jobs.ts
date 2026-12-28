@@ -1,4 +1,4 @@
-import { hasValidSession, jsonResponse, type AuthEnv, type KVNamespaceLike, type PagesFunction } from "../_shared/auth";
+import { hasValidSession, jsonResponse, resolveAuthEnv, type AuthEnv, type KVNamespaceLike, type PagesFunction } from "../_shared/auth";
 
 type JobsEnv = AuthEnv & { JOBS_CACHE_KV?: KVNamespaceLike };
 
@@ -440,15 +440,16 @@ async function fetchSource(source: SourceKey): Promise<{ jobs: NormalizedJob[]; 
 }
 
 export const onRequestGet: PagesFunction<JobsEnv> = async ({ request, env }) => {
-  if (!env.SESSION_SECRET || !env.AUTH_KV || !await hasValidSession(request, env.SESSION_SECRET, env.AUTH_KV)) {
+  const authEnv = await resolveAuthEnv(env);
+  if (!authEnv.SESSION_SECRET || !authEnv.AUTH_KV || !await hasValidSession(request, authEnv.SESSION_SECRET, authEnv.AUTH_KV)) {
     return jsonResponse({ error: "Authentication required" }, 401);
   }
 
   const force = new URL(request.url).searchParams.get("refresh") === "1";
   let cachedPayload: { jobs?: NormalizedJob[]; sources?: unknown[]; updatedAt?: string } | null = null;
-  if (env.JOBS_CACHE_KV) {
+  if (authEnv.JOBS_CACHE_KV) {
     try {
-      const cached = await env.JOBS_CACHE_KV.get(FEED_CACHE_KEY);
+      const cached = await authEnv.JOBS_CACHE_KV.get(FEED_CACHE_KEY);
       if (cached) {
         cachedPayload = JSON.parse(cached);
         const ageSeconds = cachedPayload?.updatedAt
@@ -505,9 +506,9 @@ export const onRequestGet: PagesFunction<JobsEnv> = async ({ request, env }) => 
     remoteOnly: true,
   };
 
-  if (env.JOBS_CACHE_KV && deduped.length) {
+  if (authEnv.JOBS_CACHE_KV && deduped.length) {
     try {
-      await env.JOBS_CACHE_KV.put(FEED_CACHE_KEY, JSON.stringify(payload), { expirationTtl: FEED_TTL_SECONDS });
+      await authEnv.JOBS_CACHE_KV.put(FEED_CACHE_KEY, JSON.stringify(payload), { expirationTtl: FEED_TTL_SECONDS });
     } catch {
       // Cache failure does not prevent returning live data
     }
