@@ -1,3 +1,6 @@
+import { renderOtpEmail } from "../../_shared/emailTemplate";
+import { clientIp, generateOtpCode, hmacOtpCode, isOtpRateLimited, OTP_EXPIRES_MINUTES, OTP_TTL_SECONDS, otpChallengeKey, recordOtpRequest, type OtpRecord } from "../../_shared/otp";
+import { hasSmtpConfig, sendSmtpEmail } from "../../_shared/smtp";
 import {
   clearLoginFailures,
   constantTimeEqual,
@@ -121,14 +124,26 @@ export const onRequestPost: PagesFunction<AuthEnv> = async ({ request, env }) =>
       return jsonResponse({ error: "Incorrect email or password" }, 401);
     }
 
+    if (!hasSmtpConfig(authEnv)) {
+      return jsonResponse({ code: "smtp_not_configured", error: "Email verification is not configured" }, 503);
+    }
+    if (await isOtpRateLimited(authEnv.AUTH_KV, "login", normalizedEmail, ip)) {
+      return jsonResponse({ error: "Too many verification requests. Wait and try again." }, 429);
+    }
+    await recordOtpRequest(authEnv.AUTH_KV, "login", normalizedEmail, ip);
+    const code = generateOtpCode();
+    const hash = await hmacOtpCode(authEnv.SESSION_SECRET, "login", normalizedEmail, code);
+    const challenge: OtpRecord = { hash, attempts: 0, purpose: "login", expiresAt: Date.now() + OTP_TTL_SECONDS * 1000 };
+    const key = await otpChallengeKey("login", normalizedEmail);
+    await authEnv.AUTH_KV.put(key, JSON.stringify(challenge), { expirationTtl: OTP_TTL_SECONDS });
+    const rendered = renderOtpEmail({ code, expiresMinutes: OTP_EXPIRES_MINUTES, purpose: "login", dashboardUrl: new URL(request.url).origin });
+    const sent = await sendSmtpEmail(authEnv, { to: normalizedEmail, subject: rendered.subject, html: rendered.html, text: rendered.text });
+    if (!sent.ok) {
+      await authEnv.AUTH_KV.delete(key);
+      return jsonResponse({ code: "otp_delivery_failed", error: "Couldn't send the sign-in verification code." }, 502);
+    }
     await clearLoginFailures(authEnv.AUTH_KV, normalizedEmail, ip);
-    const cookie = await createSessionCookie(authEnv.SESSION_SECRET, authEnv.AUTH_KV, matchedAccount.email);
-    const sessionExpiresAt = Math.floor(Date.now() / 1000) + 8 * 60 * 60;
-    return jsonResponse(
-      { authenticated: true, email: matchedAccount.email, name: matchedAccount.name, sessionExpiresAt },
-      200,
-      { "Set-Cookie": cookie },
-    );
+    return jsonResponse({ otpRequired: true, email: matchedAccount.email, expiresInSeconds: OTP_TTL_SECONDS });
   } catch {
     return jsonResponse({ error: "Login security storage is temporarily unavailable. Please try again." }, 503);
   }
