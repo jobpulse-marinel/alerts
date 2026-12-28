@@ -109,7 +109,7 @@ export function LoginScreen({
       } else if (response.status === 400 || response.status === 403) {
         setError(result?.error || "The sign-in request was rejected.");
       } else {
-        setError("Unable to sign in right now. Please try again.");
+        setError(result?.error || "Unable to sign in right now. Please try again.");
       }
 
     } catch {
