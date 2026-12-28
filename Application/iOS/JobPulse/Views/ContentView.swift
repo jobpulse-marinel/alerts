@@ -35,6 +35,7 @@ struct ContentView: View {
     @State private var editingAlert: AlertItem?
     @State private var showSignOutConfirm = false
     @State private var showClearDataConfirm = false
+    @State private var showFirstRunNotificationPrompt = false
     @State private var savedFilter: String = "all"
     @State private var externalQuery: String = "remote"
 
@@ -120,6 +121,35 @@ struct ContentView: View {
             openPendingNotificationJobIfAvailable()
         }
         .onChange(of: viewModel.jobs) { _ in openPendingNotificationJobIfAvailable() }
+        .onAppear { checkFirstRunNotificationPermission() }
+        .onChange(of: viewModel.authStatus) { _ in checkFirstRunNotificationPermission() }
+        .alert("Enable JobPulse notifications?", isPresented: $showFirstRunNotificationPrompt) {
+            Button("Enable alerts") {
+                Task {
+                    let granted = await NotificationManager.shared.requestPermission()
+                    if granted {
+                        viewModel.prefs.pushEnabled = true
+                        viewModel.persistPrefs()
+                    } else {
+                        viewModel.showToast("Notifications were not enabled. You can change this in iOS Settings.")
+                    }
+                }
+            }
+            Button("Not now", role: .cancel) { }
+        } message: {
+            Text("Allow notifications to see matching jobs as they arrive. Alert sounds and badges follow your iPhone notification settings, and you can change your preferences anytime.")
+        }
+    }
+
+    private func checkFirstRunNotificationPermission() {
+        guard viewModel.authStatus == .signedIn else { return }
+        guard !UserDefaults.standard.bool(forKey: "jobpulse.notificationPromptSeen") else { return }
+        Task {
+            await NotificationManager.shared.refreshStatus()
+            guard NotificationManager.shared.authorizationStatus == .notDetermined else { return }
+            UserDefaults.standard.set(true, forKey: "jobpulse.notificationPromptSeen")
+            showFirstRunNotificationPrompt = true
+        }
     }
 
     private func openPendingNotificationJobIfAvailable() {
