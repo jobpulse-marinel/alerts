@@ -300,7 +300,7 @@ export function LoginScreen({
     }
   }
 
-  const canSubmit = !busy && Boolean(email.trim()) && (otpRequired ? /^\\d{6}$/.test(otpCode) : Boolean(password) && (!authConfigured || Boolean(turnstileToken)));
+  const canSubmit = !busy && Boolean(email.trim()) && (otpRequired ? /^\d{6}$/.test(otpCode) : Boolean(password) && (!authConfigured || Boolean(turnstileToken)));
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] px-4 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+env(safe-area-inset-top))] text-[var(--ink)] sm:px-6">
@@ -444,7 +444,7 @@ export function LoginScreen({
                       autoComplete="one-time-code"
                       maxLength={6}
                       value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value.replace(/\\D/g, "").slice(0, 6))}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                       placeholder="Enter 6-digit code"
                       className="mt-1.5 h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 text-[14px] tracking-[0.25em] text-[var(--ink)] outline-none focus:border-[var(--ink)]"
                     />
