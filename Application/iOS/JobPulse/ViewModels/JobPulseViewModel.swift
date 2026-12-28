@@ -112,13 +112,13 @@ final class JobPulseViewModel: ObservableObject {
         showToast("Signed out.")
     }
 
-    func refreshJobs(silent: Bool = false) async {
+    func refreshJobs(silent: Bool = false, force: Bool = true) async {
         if !silent {
             feedLoading = true
             feedError = nil
         }
         do {
-            let res = try await api.fetchJobs()
+            let res = try await api.fetchJobs(force: force)
             let prevSeen = store.loadSeenJobIds()
             let newIds = prevSeen.isEmpty
                 ? Set<String>()
