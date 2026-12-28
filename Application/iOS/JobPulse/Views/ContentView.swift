@@ -29,6 +29,7 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var selectedSection: AppSection = .feed
     @State private var selectedJob: Job?
+    @State private var pendingNotificationJobId: String?
     @State private var showNotifications = false
     @State private var showAlertSheet = false
     @State private var editingAlert: AlertItem?
@@ -111,6 +112,22 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: viewModel.toastMessage)
+        .onReceive(NotificationCenter.default.publisher(for: .jobPulseOpenJob)) { event in
+            guard let jobId = event.userInfo?["jobId"] as? String else { return }
+            let notificationId = event.userInfo?["notificationId"] as? String
+            if let notificationId { viewModel.markRead(notificationId) }
+            pendingNotificationJobId = jobId
+            openPendingNotificationJobIfAvailable()
+        }
+        .onChange(of: viewModel.jobs) { _ in openPendingNotificationJobIfAvailable() }
+    }
+
+    private func openPendingNotificationJobIfAvailable() {
+        guard let jobId = pendingNotificationJobId else { return }
+        guard let job = viewModel.jobs.first(where: { $0.id == jobId }) else { return }
+        selectedSection = .feed
+        selectedJob = job
+        pendingNotificationJobId = nil
     }
 
     @ViewBuilder
