@@ -38,6 +38,11 @@ store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
 secret_name = "SESSION_SECRET"
 
 [[secrets_store_secrets]]
+binding = "TURNSTILE_SECRET_KEY"
+store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
+secret_name = "TURNSTILE_SECRET_KEY"
+
+[[secrets_store_secrets]]
 binding = "SMTP_SERVER"
 store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
 secret_name = "AWS_SES_SMTP_HOSTNAME"
@@ -52,7 +57,4 @@ binding = "SMTP_PASSWORD"
 store_id = "e3943ca40c0e4f5fbd8b902d2e45855d"
 secret_name = "AWS_SES_SMTP_PASSPWORD"
 
-# Required with Amazon SES: the SMTP username is not an email address.
-# Set a sender verified in SES, then uncomment.
-# [vars]
-# ALERT_FROM_EMAIL = "JobPulse <alerts@your-verified-domain>"
+# ALERT_FROM_EMAIL may be set to a sender identity verified in Amazon SES.
