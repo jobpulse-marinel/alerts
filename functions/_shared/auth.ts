@@ -50,6 +50,7 @@ export type AuthEnv = {
   AUTH_KV?: KVNamespaceLike;
   JOBS_CACHE_KV?: KVNamespaceLike;
   __SMTP_TRANSPORT?: SmtpTransport;
+  JOBPULSE_SECRETS?: ServiceBindingLike;
 };
 
 export type PagesFunction<Env> = (context: {
@@ -269,7 +270,7 @@ export type SecretsBridgeEnv = AuthEnv & {
  * Secret material is consumed only inside Pages Functions and is never returned
  * to the browser. Local development may continue using .dev.vars.
  */
-export async function resolveAuthEnv(env: SecretsBridgeEnv): Promise<AuthEnv> {
+export async function resolveAuthEnv(env: AuthEnv): Promise<AuthEnv> {
   if (!env.JOBPULSE_SECRETS) return env;
   const response = await env.JOBPULSE_SECRETS.fetch("https://jobpulse-secrets-bridge/internal/config", {
     method: "GET",
