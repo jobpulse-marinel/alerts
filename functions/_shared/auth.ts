@@ -254,3 +254,29 @@ export function constantTimeEqual(left: string, right: string) {
   for (let i = 0; i < length; i++) difference |= (a[i] ?? 0) ^ (b[i] ?? 0);
   return difference === 0;
 }
+
+
+export interface ServiceBindingLike {
+  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+}
+
+export type SecretsBridgeEnv = AuthEnv & {
+  JOBPULSE_SECRETS?: ServiceBindingLike;
+};
+
+/**
+ * Load production credentials from the private Cloudflare Worker Service Binding.
+ * Secret material is consumed only inside Pages Functions and is never returned
+ * to the browser. Local development may continue using .dev.vars.
+ */
+export async function resolveAuthEnv(env: SecretsBridgeEnv): Promise<AuthEnv> {
+  if (!env.JOBPULSE_SECRETS) return env;
+  const response = await env.JOBPULSE_SECRETS.fetch("https://jobpulse-secrets-bridge/internal/config", {
+    method: "GET",
+    headers: { "Accept": "application/json", "Cache-Control": "no-store" },
+  });
+  if (!response.ok) throw new Error("Secrets bridge unavailable");
+  const payload = await response.json() as { ok?: boolean; secrets?: Partial<AuthEnv> };
+  if (!payload.ok || !payload.secrets) throw new Error("Secrets bridge not configured");
+  return { ...env, ...payload.secrets };
+}
