@@ -46,7 +46,7 @@ export type SmtpErrorCode =
 
 export type SmtpSendResult =
   | { ok: true; messageId: string }
-  | { ok: false; code: SmtpErrorCode; error: string };
+  | { ok: false; code: SmtpErrorCode; error: string; stage?: string; smtpCode?: number; serverMessage?: string };
 
 export type SmtpSendInput = {
   from?: string;
@@ -337,10 +337,19 @@ class SmtpProtocolError extends Error {
   constructor(
     public readonly code: SmtpErrorCode,
     message: string,
+    public readonly stage?: string,
+    public readonly smtpCode?: number,
+    public readonly serverMessage?: string,
   ) {
     super(message);
     this.name = "SmtpProtocolError";
   }
+}
+
+function rejectedAt(stage: string, reply: { code: number; lines: string[] }, message: string): SmtpProtocolError {
+  const lastLine = reply.lines[reply.lines.length - 1] ?? "";
+  const detail = lastLine.replace(/^\\d{3}[ -]/, "").replace(/[\\r\\n\\0]/g, " ").slice(0, 180);
+  return new SmtpProtocolError("rejected", message, stage, reply.code, detail || undefined);
 }
 
 class SmtpLineReader {
@@ -546,7 +555,7 @@ export async function sendSmtpEmail(env: SmtpEnv, input: SmtpSendInput): Promise
     await sendCmd(`EHLO ${ehloDomain}`);
     let ehlo = await reader.readReply();
     if (ehlo.code !== 250) {
-      throw new SmtpProtocolError("rejected", "Email server rejected session setup.");
+      throw rejectedAt("ehlo", ehlo, "Email server rejected session setup.");
     }
 
     if (server.tlsMode === "starttls") {
@@ -571,7 +580,7 @@ export async function sendSmtpEmail(env: SmtpEnv, input: SmtpSendInput): Promise
       await sendCmd(`EHLO ${ehloDomain}`);
       ehlo = await reader.readReply();
       if (ehlo.code !== 250) {
-        throw new SmtpProtocolError("rejected", "Email server rejected encrypted session setup.");
+        throw rejectedAt("ehlo_tls", ehlo, "Email server rejected encrypted session setup.");
       }
     }
 
@@ -606,19 +615,19 @@ export async function sendSmtpEmail(env: SmtpEnv, input: SmtpSendInput): Promise
     await sendCmd(`MAIL FROM:<${from.address}>`);
     const mailReply = await reader.readReply();
     if (mailReply.code !== 250) {
-      throw new SmtpProtocolError("rejected", "Email sender address was rejected.");
+      throw rejectedAt("mail_from", mailReply, "Email sender address was rejected.");
     }
 
     await sendCmd(`RCPT TO:<${to.address}>`);
     const rcptReply = await reader.readReply();
     if (rcptReply.code !== 250 && rcptReply.code !== 251) {
-      throw new SmtpProtocolError("rejected", "Recipient email address was rejected.");
+      throw rejectedAt("rcpt_to", rcptReply, "Recipient email address was rejected.");
     }
 
     await sendCmd("DATA");
     const dataPrompt = await reader.readReply();
     if (dataPrompt.code !== 354) {
-      throw new SmtpProtocolError("rejected", "Email server declined message payload.");
+      throw rejectedAt("data", dataPrompt, "Email server declined message payload.");
     }
 
     const mime = buildMimeMessage({
@@ -635,7 +644,7 @@ export async function sendSmtpEmail(env: SmtpEnv, input: SmtpSendInput): Promise
 
     const acceptReply = await reader.readReply();
     if (acceptReply.code !== 250) {
-      throw new SmtpProtocolError("rejected", "Email server did not accept the message.");
+      throw rejectedAt("message_data", acceptReply, "Email server did not accept the message.");
     }
 
     try {
@@ -647,7 +656,7 @@ export async function sendSmtpEmail(env: SmtpEnv, input: SmtpSendInput): Promise
     return { ok: true, messageId };
   } catch (err) {
     if (err instanceof SmtpProtocolError) {
-      return { ok: false, code: err.code, error: err.message };
+      return { ok: false, code: err.code, error: err.message, stage: err.stage, smtpCode: err.smtpCode, serverMessage: err.serverMessage };
     }
     return { ok: false, code: "connect_failed", error: "Could not deliver email right now." };
   } finally {
