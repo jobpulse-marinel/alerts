@@ -185,7 +185,7 @@ export function LoginScreen({
   const canSubmit = !busy && Boolean(email.trim()) && (otpRequired ? /^\d{6}$/.test(otpCode) : Boolean(password) && Boolean(turnstileToken));
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] px-[max(1rem,env(safe-area-inset-left))] pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[calc(3.5rem+env(safe-area-inset-top))] text-[var(--ink)] sm:px-6">
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] px-4 pb-12 pt-14 text-[var(--ink)] sm:px-6">
       <div className="w-full max-w-[400px]">
         {/* Brand lockup */}
         <div className="mb-7 flex flex-col items-center text-center">
